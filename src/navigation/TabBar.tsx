@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Badge } from "../components/Badge.js";
+import { useNuageUILabels } from "../shell/labels.js";
 import { useOptionalScrollChrome } from "./ScrollChrome.js";
 
 export interface TabBarItem {
@@ -20,10 +21,13 @@ export interface TabBarProps {
   autoHide?: boolean;
   /** 表示/非表示を明示的に上書きする */
   hidden?: boolean;
+  /** タブバーのナビゲーションラベル */
+  navLabel?: string;
 }
 
 /** 画面下のガラスのタブバーである。 */
-export function TabBar({ items, className, autoHide = false, hidden }: TabBarProps) {
+export function TabBar({ items, className, autoHide = false, hidden, navLabel }: TabBarProps) {
+  const labels = useNuageUILabels();
   const scrollChrome = useOptionalScrollChrome();
   const isHidden = hidden ?? (autoHide ? (scrollChrome?.barsHidden ?? false) : false);
 
@@ -37,7 +41,7 @@ export function TabBar({ items, className, autoHide = false, hidden }: TabBarPro
           scrollChrome?.setBarsHidden(false);
         }
       }}
-      aria-label="タブ"
+      aria-label={navLabel ?? labels.tabs}
     >
       <div className="nui-tabbar-inner">
         {items.map((item) => (

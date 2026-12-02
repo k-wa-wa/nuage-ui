@@ -6,7 +6,7 @@ import { Badge, Chip } from "./Badge.js";
 import { Button, IconButton } from "./Button.js";
 import { Card } from "./Card.js";
 import { FileField, SearchField, SelectField, TextArea, TextField } from "./Fields.js";
-import { ListItem, ListSection } from "./List.js";
+import { ListItem, ListRadioGroup, ListRadioItem, ListSection } from "./List.js";
 import { Pagination } from "./Pagination.js";
 import { ProgressBar } from "./ProgressBar.js";
 import { Segmented } from "./Segmented.js";
@@ -166,4 +166,37 @@ export const LoadingAndEmpty: StoryObj = {
       </EmptyState>
     </div>
   ),
+};
+
+export const ListRadio: StoryObj = {
+  render: function Render() {
+    const [lang, setLang] = useState("ja");
+    return (
+      <div style={{ display: "grid", gap: 16, maxWidth: 420 }}>
+        <ListRadioGroup title="表示言語" footer="選択状態は即座に反映される。">
+          <ListRadioItem
+            title="日本語"
+            subtitle="Japanese"
+            value="ja"
+            checked={lang === "ja"}
+            onChange={() => setLang("ja")}
+          />
+          <ListRadioItem
+            title="English"
+            subtitle="英語"
+            value="en"
+            checked={lang === "en"}
+            onChange={() => setLang("en")}
+          />
+          <ListRadioItem
+            title="切り替え不可"
+            value="disabled"
+            checked={false}
+            disabled
+            onChange={() => {}}
+          />
+        </ListRadioGroup>
+      </div>
+    );
+  },
 };

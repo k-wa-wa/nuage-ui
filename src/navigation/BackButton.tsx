@@ -2,6 +2,7 @@
 
 import { ChevronLeft } from "lucide-react";
 import { useOptionalNuage } from "../provider/NuageProvider.js";
+import { useNuageUILabels } from "../shell/labels.js";
 import { useStack } from "./stackContext.js";
 
 export interface BackButtonProps {
@@ -17,9 +18,11 @@ export interface BackButtonProps {
  * StackView 内では useStack() を優先し、無い場合は NuageProvider の戻る操作・fallbackHref にフォールバックする。
  * 戻れない状態（最下層・PC の横並びなど）では何も描画しない。
  */
-export function BackButton({ label = "戻る", fallbackHref, onClick, className }: BackButtonProps) {
+export function BackButton({ label, fallbackHref, onClick, className }: BackButtonProps) {
   const stack = useStack();
   const nuage = useOptionalNuage();
+  const labels = useNuageUILabels();
+  const resolvedLabel = label ?? labels.back;
 
   const navigateFallback = (href: string) => {
     if (nuage) {
@@ -29,25 +32,14 @@ export function BackButton({ label = "戻る", fallbackHref, onClick, className 
     }
   };
 
+  let handleClick: (() => void) | undefined;
   if (onClick) {
-    return (
-      <button
-        type="button"
-        className={`nui-icon-button nui-back-button nui-pressable ${className ?? ""}`.trim()}
-        aria-label={label}
-        title={label}
-        onClick={onClick}
-      >
-        <ChevronLeft size={24} strokeWidth={2} aria-hidden="true" />
-      </button>
-    );
-  }
-
-  if (stack) {
+    handleClick = onClick;
+  } else if (stack) {
     if (!stack.canGoBack && !fallbackHref) {
       return null;
     }
-    const handleClick = () => {
+    handleClick = () => {
       if (stack.canGoBack) {
         stack.back();
         return;
@@ -56,40 +48,28 @@ export function BackButton({ label = "戻る", fallbackHref, onClick, className 
         navigateFallback(fallbackHref);
       }
     };
-    return (
-      <button
-        type="button"
-        className={`nui-icon-button nui-back-button nui-pressable ${className ?? ""}`.trim()}
-        aria-label={label}
-        title={label}
-        onClick={handleClick}
-      >
-        <ChevronLeft size={24} strokeWidth={2} aria-hidden="true" />
-      </button>
-    );
-  }
-
-  const canGoBack = nuage?.canGoBack ?? false;
-  if (!canGoBack && !fallbackHref) {
-    return null;
-  }
-
-  const handleClick = () => {
-    if (canGoBack && nuage) {
-      nuage.onBack();
-      return;
+  } else {
+    const canGoBack = nuage?.canGoBack ?? false;
+    if (!canGoBack && !fallbackHref) {
+      return null;
     }
-    if (fallbackHref) {
-      navigateFallback(fallbackHref);
-    }
-  };
+    handleClick = () => {
+      if (canGoBack && nuage) {
+        nuage.onBack();
+        return;
+      }
+      if (fallbackHref) {
+        navigateFallback(fallbackHref);
+      }
+    };
+  }
 
   return (
     <button
       type="button"
       className={`nui-icon-button nui-back-button nui-pressable ${className ?? ""}`.trim()}
-      aria-label={label}
-      title={label}
+      aria-label={resolvedLabel}
+      title={resolvedLabel}
       onClick={handleClick}
     >
       <ChevronLeft size={24} strokeWidth={2} aria-hidden="true" />

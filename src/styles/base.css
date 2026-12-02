@@ -87,7 +87,7 @@ button {
 /* ガードレール 6: iOS が入力欄で画面を拡大しないよう 16px 以上にする (スマホ幅とタッチ端末) */
 @media (max-width: 768px), (pointer: coarse) {
   html :is(input, textarea, select) {
-    font-size: 16px;
+    font-size: 16px !important;
   }
 }
 

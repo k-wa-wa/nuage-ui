@@ -12,7 +12,7 @@ Nuage UI 設計標準（[nuage-workspace/docs/ui-design.md](https://github.com/k
 GitHub Release で配布する `.tgz`、またはパッケージレジストリから導入する。
 
 ```sh
-npm install https://github.com/k-wa-wa/nuage-ui/releases/download/v0.1.0/nuage-ui-0.1.0.tgz
+npm install https://github.com/k-wa-wa/nuage-ui/releases/download/v0.1.1/nuage-ui-0.1.1.tgz
 ```
 
 アプリ側でピア依存を導入する。
@@ -102,11 +102,34 @@ export function App() {
 
 `NuageProvider` を指定しない場合、`Card` や `ListItem` のリンクは素の `<a href>` にフォールバックし、`NuageProvider` の `onBack` 未指定時は `window.history.back()` にフォールバックするため、Storybook や単体テストでもそのまま動作する。
 
+### 共通 UI ラベルの上書き（i18n）
+
+既定では各コンポーネントの読み上げラベル等は日本語（`DEFAULT_NUAGE_UI_LABELS`）である。`NuageUIProvider`、`AppShell` の `labels` prop、または `NuageProvider` の `labels` prop に `Partial<NuageUILabels>` を渡すと、子孫コンポーネントの共通ラベル（戻る・閉じる・読み込み中・検索・消す・タブ・ペイン幅調整・件数バッジ・ページ送り）を上書きできる。
+
+```tsx
+import { AppShell, NuageUIProvider, type NuageUILabels } from '@nuage/ui'
+
+const labels: Partial<NuageUILabels> = {
+  back: 'Back',
+  close: 'Close',
+  loading: 'Loading',
+  search: 'Search',
+  clear: 'Clear',
+  tabs: 'Tabs',
+  resizeAside: 'Resize pane',
+  badgeCount: (count) => `${count} unread`,
+}
+
+// AppShell 経由、または NuageUIProvider 単体で渡す
+<AppShell labels={labels}>{children}</AppShell>
+<NuageUIProvider labels={labels}>{children}</NuageUIProvider>
+```
+
 ## エクスポート一覧
 
 | エントリ | 主な公開 API |
 | --- | --- |
-| `@nuage/ui` | `NuageProvider`, `AppShell`, `useMediaQuery`, `useIsWide`, `usePrefersReducedMotion`, `useIsStandalone`, `WIDE_QUERY`, `Page`, `Toolbar`, `SplitView`, `TabBar`, `BackButton`, `ScrollChromeProvider`, `useScrollChrome`, `evaluateAutoHideScroll`, `Button`, `IconButton`, `Badge`, `Chip`, `Card`, `ListSection`, `ListItem`, `TextField`, `TextArea`, `SearchField`, `SelectField`, `FileField`, `Segmented`, `Toggle`, `Spinner`, `LoadingState`, `EmptyState`, `Skeleton`, `Modal`, `ToastProvider`, `useToast`, `useOptionalToast`, `Alert`, `ProgressBar`, `Pagination`, `Table`, `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`, `Container`, `Grid`, `Stack` |
+| `@nuage/ui` | `NuageProvider`, `AppShell`, `NuageUIProvider`, `DEFAULT_NUAGE_UI_LABELS`, `useNuageUILabels`, `NuageUILabels`, `useMediaQuery`, `useIsWide`, `usePrefersReducedMotion`, `useIsStandalone`, `WIDE_QUERY`, `Page`, `Toolbar`, `SplitView`, `TabBar`, `BackButton`, `ScrollChromeProvider`, `useScrollChrome`, `evaluateAutoHideScroll`, `Button`, `IconButton`, `Badge`, `Chip`, `Card`, `ListSection`, `ListItem`, `ListRadioGroup`, `ListRadioItem`, `TextField`, `TextArea`, `SearchField`, `SelectField`, `FileField`, `Segmented`, `Toggle`, `Spinner`, `LoadingState`, `EmptyState`, `Skeleton`, `Modal`, `ToastProvider`, `useToast`, `useOptionalToast`, `Alert`, `ProgressBar`, `Pagination`, `Table`, `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`, `Container`, `Grid`, `Stack` |
 | `@nuage/ui/router` | `NuageRouterProvider`, `StackView`, `TabbedStacks`, `useStack`, `useIsTopPage`, `usePageLocation`, `nextStack`, `NuageNav` |
 
 ## 開発・検証コマンド
