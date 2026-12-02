@@ -8,15 +8,7 @@ import type {
   TdHTMLAttributes,
   ThHTMLAttributes,
 } from "react";
-
-const INTERACTIVE_DESCENDANT_SELECTOR =
-  'button, a, input, select, textarea, [role="button"], [role="link"]';
-
-function isFromNestedInteractive(target: EventTarget | null, currentTarget: EventTarget): boolean {
-  if (!(target instanceof Element)) return false;
-  const interactive = target.closest(INTERACTIVE_DESCENDANT_SELECTOR);
-  return interactive !== null && interactive !== currentTarget;
-}
+import { isFromNestedInteractive } from "./interactive.js";
 
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (

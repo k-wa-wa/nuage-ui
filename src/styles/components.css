@@ -865,7 +865,7 @@ html[data-keyboard-open='true'] .nui-page-footer {
   border-radius: var(--radius-lg);
 }
 
-.nui-field .nui-textarea {
+.nui-field[data-labeled='true'] .nui-textarea {
   border-radius: var(--radius-md);
 }
 

@@ -71,6 +71,8 @@ export function UiProviders({ children, canGoBack }: { children: ReactNode; canG
 }
 ```
 
+- `canGoBack` の既定値は `false` である（`NuageRouterProvider` と共通）。`BackButton` を有効にしたい場合のみ `canGoBack` を明示的に渡す。
+
 ### React Router での利用例（`@nuage/ui/router`）
 
 `BrowserRouter` の内側に `NuageRouterProvider` を置くと、`react-router-dom` の `Link`・現在パス・`navigate(-1)` が `NuageProvider` に接続される。

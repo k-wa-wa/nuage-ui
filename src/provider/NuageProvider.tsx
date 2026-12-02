@@ -24,7 +24,7 @@ export interface NuageProviderProps {
   renderLink?: NuageLinkRenderer;
   /** 現在のパス名（ScrollChromeProvider のルート遷移リセット等に使用） */
   pathname?: string;
-  /** 前の画面に戻れるか */
+  /** 前の画面に戻れるか（既定 false。BackButton を有効にする場合に指定する） */
   canGoBack?: boolean;
   /** 戻る操作のハンドラ（未指定時は window.history.back() にフォールバック） */
   onBack?: () => void;
@@ -57,7 +57,7 @@ export function NuageProvider({
   onNavigate,
 }: NuageProviderProps) {
   const value = useMemo<NuageContextValue>(() => {
-    const resolvedCanGoBack = canGoBack ?? onBack !== undefined;
+    const resolvedCanGoBack = canGoBack ?? false;
     const resolvedOnBack =
       onBack ??
       (() => {

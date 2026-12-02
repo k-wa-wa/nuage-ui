@@ -1,7 +1,14 @@
 "use client";
 
-import type { HTMLAttributes, MouseEvent, MouseEventHandler, ReactNode } from "react";
+import type {
+  HTMLAttributes,
+  KeyboardEvent,
+  MouseEvent,
+  MouseEventHandler,
+  ReactNode,
+} from "react";
 import { NuageLink } from "../provider/NuageProvider.js";
+import { isFromNestedInteractive } from "./interactive.js";
 
 interface CardProps extends HTMLAttributes<HTMLElement> {
   href?: string;
@@ -21,6 +28,7 @@ export function Card({
   padding = "md",
   className,
   onClick,
+  onKeyDown,
   children,
   ...rest
 }: CardProps) {
@@ -36,6 +44,7 @@ export function Card({
         data-interactive={isInteractive ? "true" : "false"}
         data-padding={padding}
         onClick={onClick as MouseEventHandler<HTMLAnchorElement> | undefined}
+        onKeyDown={onKeyDown as ((e: KeyboardEvent<HTMLAnchorElement>) => void) | undefined}
         {...(rest as HTMLAttributes<HTMLAnchorElement>)}
       >
         {children}
@@ -44,6 +53,19 @@ export function Card({
   }
 
   if (onClick) {
+    const handleClick: MouseEventHandler<HTMLDivElement> = (e) => {
+      if (isFromNestedInteractive(e.target, e.currentTarget)) return;
+      onClick(e);
+    };
+    const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(e);
+      if (e.defaultPrevented) return;
+      if (isFromNestedInteractive(e.target, e.currentTarget)) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onClick(e as unknown as MouseEvent<HTMLElement>);
+      }
+    };
     return (
       <div
         role="button"
@@ -51,14 +73,9 @@ export function Card({
         className={cls}
         data-interactive="true"
         data-padding={padding}
-        onClick={onClick}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onClick(e as unknown as MouseEvent<HTMLElement>);
-          }
-        }}
         {...rest}
+        onClick={handleClick}
+        onKeyDown={handleKeyDown}
       >
         {children}
       </div>
@@ -70,6 +87,7 @@ export function Card({
       className={cls}
       data-interactive={isInteractive ? "true" : "false"}
       data-padding={padding}
+      onKeyDown={onKeyDown}
       {...rest}
     >
       {children}

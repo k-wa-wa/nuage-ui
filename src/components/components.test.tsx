@@ -206,6 +206,57 @@ describe("@nuage/ui 部品", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "戻る" }));
     expect(onNavigate).toHaveBeenCalledWith("/home");
+
+    // canGoBack 未指定時は onBack を渡しても false が既定となり BackButton は描画しない
+    rerender(
+      <NuageProvider onBack={onBack}>
+        <BackButton label="戻る" />
+      </NuageProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "戻る" })).toBeNull();
+  });
+
+  test("label なしの TextArea で error が切り替わっても要素が再マウントされずフォーカスと入力値が保たれる", () => {
+    const { rerender } = render(<TextArea aria-label="コメント" defaultValue="入力中" error={null} />);
+    const textarea = screen.getByLabelText("コメント") as HTMLTextAreaElement;
+    textarea.focus();
+    fireEvent.input(textarea, { target: { value: "編集後の値" } });
+    expect(document.activeElement).toBe(textarea);
+
+    rerender(<TextArea aria-label="コメント" defaultValue="入力中" error="エラー発生" />);
+    const afterTextarea = screen.getByLabelText("コメント") as HTMLTextAreaElement;
+    expect(afterTextarea).toBe(textarea);
+    expect(document.activeElement).toBe(afterTextarea);
+    expect(afterTextarea.value).toBe("編集後の値");
+    expect(screen.getByRole("alert").textContent).toBe("エラー発生");
+  });
+
+  test("onClick 付き Card は内部の操作要素からの click や Enter/Space で二重発火しない", () => {
+    const onCardClick = vi.fn();
+    const onInnerClick = vi.fn();
+    render(
+      <Card onClick={onCardClick}>
+        <span>カード本文</span>
+        <button type="button" onClick={onInnerClick}>
+          詳細
+        </button>
+      </Card>,
+    );
+
+    const card = screen.getByRole("button", { name: /カード本文/ });
+    const innerBtn = screen.getByRole("button", { name: "詳細" });
+
+    fireEvent.click(innerBtn);
+    expect(onInnerClick).toHaveBeenCalledTimes(1);
+    expect(onCardClick).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(innerBtn, { key: "Enter" });
+    fireEvent.keyDown(innerBtn, { key: " " });
+    expect(onCardClick).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("カード本文"));
+    fireEvent.keyDown(card, { key: "Enter" });
+    expect(onCardClick).toHaveBeenCalledTimes(2);
   });
 
   test("ListItem は NuageRouterProvider 配下で to / href の両方を使い role='listitem' を維持する", () => {

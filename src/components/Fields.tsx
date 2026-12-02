@@ -92,39 +92,35 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
     resizeTextarea(innerRef.current, maxRows, autoResize);
   }, [value, maxRows, autoResize]);
 
-  const textareaEl = (
-    <textarea
-      ref={(el) => {
-        innerRef.current = el;
-        if (typeof ref === "function") ref(el);
-        else if (ref) ref.current = el;
-      }}
-      id={inputId}
-      rows={rows}
-      value={value}
-      data-autoresize={autoResize ? "true" : "false"}
-      aria-invalid={error ? true : undefined}
-      className={`nui-input nui-textarea ${!label && !error && className ? className : ""}`.trim()}
-      onInput={(e) => {
-        resizeTextarea(e.currentTarget, maxRows, autoResize);
-        onInput?.(e);
-      }}
-      {...rest}
-    />
-  );
-
-  if (!label && !error) {
-    return textareaEl;
-  }
-
   return (
-    <div className={`nui-field ${className ?? ""}`.trim()} data-invalid={error ? "true" : "false"}>
+    <div
+      className={`nui-field ${className ?? ""}`.trim()}
+      data-invalid={error ? "true" : "false"}
+      data-labeled={label ? "true" : "false"}
+    >
       {label ? (
         <label className="nui-field-label" htmlFor={inputId}>
           {label}
         </label>
       ) : null}
-      {textareaEl}
+      <textarea
+        ref={(el) => {
+          innerRef.current = el;
+          if (typeof ref === "function") ref(el);
+          else if (ref) ref.current = el;
+        }}
+        id={inputId}
+        rows={rows}
+        value={value}
+        data-autoresize={autoResize ? "true" : "false"}
+        aria-invalid={error ? true : undefined}
+        className="nui-input nui-textarea"
+        onInput={(e) => {
+          resizeTextarea(e.currentTarget, maxRows, autoResize);
+          onInput?.(e);
+        }}
+        {...rest}
+      />
       {error ? (
         <p className="nui-field-error" role="alert">
           {error}
