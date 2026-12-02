@@ -751,6 +751,23 @@ describe("@nuage/ui 部品", () => {
     expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
     expect(screen.getByPlaceholderText(DEFAULT_NUAGE_UI_LABELS.search)).toBeTruthy();
 
+    // 親と子の部分上書きが合成され、undefined のキーは親の値を維持する
+    rerender(
+      <NuageProvider canGoBack labels={{ back: "Go back", close: "Dismiss" }}>
+        <AppShell labels={{ back: undefined, close: "Close modal", search: "Find" }}>
+          <BackButton />
+          <SearchField value="" onChange={() => {}} />
+          <Modal open title="Info" onClose={() => {}}>
+            <p>Content</p>
+          </Modal>
+        </AppShell>
+      </NuageProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Go back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close modal" })).toBeTruthy();
+    expect(screen.getByPlaceholderText("Find")).toBeTruthy();
+
     rerender(
       <AppShell labels={{ search: "Find", tabs: "Navigation" }}>
         <SearchField value="" onChange={() => {}} />
@@ -764,6 +781,24 @@ describe("@nuage/ui 部品", () => {
 
     expect(screen.getByPlaceholderText("Find")).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Navigation" })).toBeTruthy();
+  });
+
+  test("NuageProvider の labels が後から渡されても子孫を再マウントしない", () => {
+    const { rerender } = render(
+      <NuageProvider canGoBack>
+        <BackButton />
+      </NuageProvider>,
+    );
+
+    const initialButton = screen.getByRole("button", { name: DEFAULT_NUAGE_UI_LABELS.back });
+    rerender(
+      <NuageProvider canGoBack labels={{ back: "Go back" }}>
+        <BackButton />
+      </NuageProvider>,
+    );
+
+    const updatedButton = screen.getByRole("button", { name: "Go back" });
+    expect(updatedButton).toBe(initialButton);
   });
 
   test("ListRadioGroup と ListRadioItem はネイティブの radio と見出し関連付けを持ち、同一グループ名を共有する", () => {

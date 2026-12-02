@@ -86,8 +86,11 @@ export function NuageProvider({
     };
   }, [Link, renderLink, pathname, canGoBack, onBack, onNavigate]);
 
-  const content = <NuageContext.Provider value={value}>{children}</NuageContext.Provider>;
-  return labels ? <NuageUIProvider labels={labels}>{content}</NuageUIProvider> : content;
+  return (
+    <NuageUIProvider labels={labels}>
+      <NuageContext.Provider value={value}>{children}</NuageContext.Provider>
+    </NuageUIProvider>
+  );
 }
 
 /** NuageProvider が存在する場合はコンテキストを返し、存在しない場合は null を返す。 */
