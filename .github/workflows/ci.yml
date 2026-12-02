@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Typecheck, Test, Build & Pack
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm run test
+
+      - name: Build package
+        run: npm run build
+
+      - name: Verify package outputs
+        run: |
+          for f in dist/index.js dist/index.d.ts dist/router.js dist/router.d.ts dist/styles/index.css dist/styles/tokens.css dist/styles/components.css; do
+            test -f "$f" || { echo "Missing build output: $f"; exit 1; }
+          done
+          head -n 1 dist/index.js | grep -q '"use client"'
+          head -n 1 dist/router.js | grep -q '"use client"'
+          npm pack --dry-run
+
+      - name: Build Storybook
+        run: npm run build-storybook -- --quiet
+
+  validate-ui:
+    name: Validate UI
+    permissions:
+      contents: read
+    uses: k-wa-wa/nuage-workspace/.github/workflows/ui-validate.yml@master
+    with:
+      target-dir: "src"
+      entry-css: "src/styles/tokens.css"
+      fail-on-policy: true
