@@ -1,8 +1,11 @@
+/// <reference types="vite/client" />
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import "../styles/index.css";
 import {
   Alert,
+  AppShell,
   type AutoHideScrollState,
   BackButton,
   Badge,
@@ -10,16 +13,20 @@ import {
   Card,
   Chip,
   Container,
+  DEFAULT_NUAGE_UI_LABELS,
   evaluateAutoHideScroll,
   FileField,
   Grid,
   IconButton,
   INITIAL_AUTO_HIDE_SCROLL_STATE,
   ListItem,
+  ListRadioGroup,
+  ListRadioItem,
   ListSection,
   LoadingState,
   Modal,
   NuageProvider,
+  NuageUIProvider,
   type NuageLinkProps,
   Page,
   Pagination,
@@ -38,8 +45,10 @@ import {
   TableHeaderCell,
   TableRow,
   TextArea,
+  TextField,
   ToastProvider,
   Toggle,
+  useNuageUILabels,
   useOptionalToast,
   useToast,
 } from "../index.js";
@@ -663,5 +672,213 @@ describe("@nuage/ui 部品", () => {
 
     rerender(<SwapHarness showMain={false} showAux={false} />);
     expect(tabbar?.getAttribute("data-hidden")).toBe("false");
+  });
+
+  test("NuageUIProvider で共通 UI ラベルを上書きでき、未指定項目は既定値を維持する", () => {
+    const onClose = vi.fn();
+    function LabelsProbe() {
+      const labels = useNuageUILabels();
+      return <span data-testid="probe-tabs">{labels.tabs}</span>;
+    }
+
+    render(
+      <NuageProvider canGoBack>
+        <NuageUIProvider
+          labels={{
+            back: "Back",
+            close: "Close",
+            search: "Search",
+            clear: "Clear",
+            loading: "Loading",
+            badgeCount: (count) => `${count} unread`,
+            prevPage: "Prev",
+            nextPage: "Next",
+            page: "Page",
+          }}
+        >
+          <LabelsProbe />
+          <BackButton />
+          <Badge count={3} />
+          <SearchField value="x" onChange={() => {}} />
+          <LoadingState />
+          <Pagination
+            page={2}
+            totalPages={5}
+            hasPrev
+            hasNext
+            onPrev={() => {}}
+            onNext={() => {}}
+          />
+          <TabBar
+            items={[
+              { key: "home", label: "Home", icon: <span>H</span>, active: true, onSelect: () => {} },
+            ]}
+          />
+          <Modal open title="Details" onClose={onClose}>
+            <p>Body</p>
+          </Modal>
+        </NuageUIProvider>
+      </NuageProvider>,
+    );
+
+    expect(screen.getByTestId("probe-tabs").textContent).toBe(DEFAULT_NUAGE_UI_LABELS.tabs);
+    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(screen.getByLabelText("3 unread")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Search")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
+    expect(screen.getAllByRole("status", { name: "Loading" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Prev" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next" })).toBeTruthy();
+    expect(screen.getByText("Page 2 / 5")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: DEFAULT_NUAGE_UI_LABELS.tabs })).toBeTruthy();
+  });
+
+  test("AppShell と NuageProvider の labels prop で上書きでき、ネストされた AppShell でも親の設定を保つ", () => {
+    const { rerender } = render(
+      <NuageProvider canGoBack labels={{ back: "Go back", close: "Dismiss" }}>
+        <AppShell>
+          <BackButton />
+          <SearchField value="" onChange={() => {}} />
+          <Modal open title="Info" onClose={() => {}}>
+            <p>Content</p>
+          </Modal>
+        </AppShell>
+      </NuageProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Go back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
+    expect(screen.getByPlaceholderText(DEFAULT_NUAGE_UI_LABELS.search)).toBeTruthy();
+
+    // 親と子の部分上書きが合成され、undefined のキーは親の値を維持する
+    rerender(
+      <NuageProvider canGoBack labels={{ back: "Go back", close: "Dismiss" }}>
+        <AppShell labels={{ back: undefined, close: "Close modal", search: "Find" }}>
+          <BackButton />
+          <SearchField value="" onChange={() => {}} />
+          <Modal open title="Info" onClose={() => {}}>
+            <p>Content</p>
+          </Modal>
+        </AppShell>
+      </NuageProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Go back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close modal" })).toBeTruthy();
+    expect(screen.getByPlaceholderText("Find")).toBeTruthy();
+
+    rerender(
+      <AppShell labels={{ search: "Find", tabs: "Navigation" }}>
+        <SearchField value="" onChange={() => {}} />
+        <TabBar
+          items={[
+            { key: "home", label: "Home", icon: <span>H</span>, active: true, onSelect: () => {} },
+          ]}
+        />
+      </AppShell>,
+    );
+
+    expect(screen.getByPlaceholderText("Find")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Navigation" })).toBeTruthy();
+  });
+
+  test("NuageProvider の labels が後から渡されても子孫を再マウントしない", () => {
+    const { rerender } = render(
+      <NuageProvider canGoBack>
+        <BackButton />
+      </NuageProvider>,
+    );
+
+    const initialButton = screen.getByRole("button", { name: DEFAULT_NUAGE_UI_LABELS.back });
+    rerender(
+      <NuageProvider canGoBack labels={{ back: "Go back" }}>
+        <BackButton />
+      </NuageProvider>,
+    );
+
+    const updatedButton = screen.getByRole("button", { name: "Go back" });
+    expect(updatedButton).toBe(initialButton);
+  });
+
+  test("ListRadioGroup と ListRadioItem はネイティブの radio と見出し関連付けを持ち、同一グループ名を共有する", () => {
+    const onSelect = vi.fn();
+    render(
+      <ListRadioGroup title="表示言語">
+        <ListRadioItem title="日本語" value="ja" checked onChange={() => onSelect("ja")} />
+        <ListRadioItem
+          title="English"
+          value="en"
+          checked={false}
+          onChange={() => onSelect("en")}
+        />
+        <ListRadioItem
+          title="Loading"
+          value="loading"
+          checked={false}
+          loading
+          onChange={() => onSelect("loading")}
+        />
+      </ListRadioGroup>,
+    );
+
+    const group = screen.getByRole("radiogroup", { name: "表示言語" });
+    expect(group).toBeTruthy();
+    const ja = screen.getByRole("radio", { name: "日本語" }) as HTMLInputElement;
+    const en = screen.getByRole("radio", { name: "English" }) as HTMLInputElement;
+    const loadingRadio = screen.getByRole("radio", { name: /Loading/ }) as HTMLInputElement;
+    expect(ja.tagName).toBe("INPUT");
+    expect(ja.type).toBe("radio");
+    expect(ja.name).toBe(en.name);
+    expect(ja.name.length).toBeGreaterThan(0);
+    expect(ja.checked).toBe(true);
+    expect(en.checked).toBe(false);
+    expect(loadingRadio.disabled).toBe(true);
+
+    fireEvent.click(en);
+    expect(onSelect).toHaveBeenCalledWith("en");
+    fireEvent.click(loadingRadio);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  test("入力部品は .nui-input を持ち、base.css のスマホ幅 16px ルールは .nui-input に優先する", () => {
+    render(
+      <>
+        <TextField label="名前" />
+        <TextArea label="メモ" />
+        <SearchField value="" onChange={() => {}} />
+        <SelectField label="選択" options={[{ value: "a", label: "A" }]} />
+      </>,
+    );
+
+    expect(screen.getByLabelText("名前").classList.contains("nui-input")).toBe(true);
+    expect(screen.getByLabelText("メモ").classList.contains("nui-input")).toBe(true);
+    expect(screen.getByRole("searchbox").classList.contains("nui-input")).toBe(true);
+    expect(screen.getByLabelText("選択").classList.contains("nui-input")).toBe(true);
+
+    const rules: CSSStyleRule[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (
+          rule instanceof CSSMediaRule &&
+          rule.conditionText.includes("max-width: 768px") &&
+          rule.conditionText.includes("pointer: coarse")
+        ) {
+          for (const inner of Array.from(rule.cssRules)) {
+            if (inner instanceof CSSStyleRule && inner.selectorText.includes("input")) {
+              rules.push(inner);
+            }
+          }
+        }
+      }
+    }
+    expect(rules.length).toBeGreaterThan(0);
+    expect(
+      rules.some(
+        (r) =>
+          r.style.getPropertyValue("font-size") === "16px" &&
+          r.style.getPropertyPriority("font-size") === "important",
+      ),
+    ).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { DEFAULT_NUAGE_UI_LABELS, useNuageUILabels } from "../shell/labels.js";
 import { Button } from "./Button.js";
 
 interface PaginationProps {
@@ -25,22 +26,27 @@ export function Pagination({
   hasNext,
   onPrev,
   onNext,
-  prevLabel = "前へ",
-  nextLabel = "次へ",
-  pageLabel = "ページ",
+  prevLabel,
+  nextLabel,
+  pageLabel,
   disabled = false,
   className,
 }: PaginationProps) {
+  const labels = useNuageUILabels();
+  const resolvedPrev = prevLabel ?? labels.prevPage ?? DEFAULT_NUAGE_UI_LABELS.prevPage;
+  const resolvedNext = nextLabel ?? labels.nextPage ?? DEFAULT_NUAGE_UI_LABELS.nextPage;
+  const resolvedPage = pageLabel ?? labels.page ?? DEFAULT_NUAGE_UI_LABELS.page;
+
   return (
     <div className={`nui-pagination ${className ?? ""}`.trim()}>
       <Button variant="secondary" size="sm" disabled={disabled || !hasPrev} onClick={onPrev}>
-        {prevLabel}
+        {resolvedPrev}
       </Button>
       <span className="nui-pagination-label">
-        {pageLabel} {page} / {totalPages}
+        {resolvedPage} {page} / {totalPages}
       </span>
       <Button variant="secondary" size="sm" disabled={disabled || !hasNext} onClick={onNext}>
-        {nextLabel}
+        {resolvedNext}
       </Button>
     </div>
   );

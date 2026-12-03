@@ -1,10 +1,107 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 import { NuageLink } from "../provider/NuageProvider.js";
 import { Skeleton } from "./Skeleton.js";
 import { Spinner } from "./Spinner.js";
+
+const ListRadioGroupContext = createContext<string | undefined>(undefined);
+
+interface ListChromeProps {
+  title?: ReactNode;
+  footer?: ReactNode;
+  loading?: boolean;
+  listRole: "list" | "radiogroup";
+  className?: string;
+  children: ReactNode;
+}
+
+function ListChrome({
+  title,
+  footer,
+  loading = false,
+  listRole,
+  className,
+  children,
+}: ListChromeProps) {
+  const titleId = useId();
+  return (
+    <section
+      className={`nui-list-section ${className ?? ""}`.trim()}
+      aria-busy={loading || undefined}
+    >
+      {title || loading ? (
+        <div className="nui-list-header">
+          {title ? (
+            <h2 id={titleId} className="nui-list-title">
+              {title}
+            </h2>
+          ) : null}
+          {loading ? <Spinner size={12} /> : null}
+        </div>
+      ) : null}
+      <div
+        className="nui-list"
+        role={listRole}
+        aria-labelledby={listRole === "radiogroup" && title ? titleId : undefined}
+      >
+        {children}
+      </div>
+      {footer ? <p className="nui-list-footer">{footer}</p> : null}
+    </section>
+  );
+}
+
+interface ListItemInnerProps {
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  start?: ReactNode;
+  end?: ReactNode;
+  chevron?: boolean;
+  loading?: boolean;
+  showSpinnerWhenLoading?: boolean;
+}
+
+function ListItemInner({
+  title,
+  subtitle,
+  start,
+  end,
+  chevron,
+  loading = false,
+  showSpinnerWhenLoading = false,
+}: ListItemInnerProps) {
+  const endContent = loading ? (
+    end !== undefined ? (
+      <Skeleton width={48} height={14} />
+    ) : showSpinnerWhenLoading ? (
+      <Spinner size={14} />
+    ) : null
+  ) : (
+    end
+  );
+  const titleContent =
+    title !== undefined && title !== null && title !== "" ? (
+      title
+    ) : loading ? (
+      <Skeleton width="60%" height={14} />
+    ) : null;
+
+  return (
+    <>
+      {start ? <span className="nui-list-item-start">{start}</span> : null}
+      <span className="nui-list-item-body">
+        <span className="nui-list-item-title">{titleContent}</span>
+        {subtitle ? <span className="nui-list-item-subtitle">{subtitle}</span> : null}
+      </span>
+      {endContent ? <span className="nui-list-item-end">{endContent}</span> : null}
+      {chevron ? (
+        <ChevronRight className="nui-list-item-chevron" size={16} aria-hidden="true" />
+      ) : null}
+    </>
+  );
+}
 
 /** 見出しの付いた、角の丸いひとまとまりのリストである。 */
 export function ListSection({
@@ -21,21 +118,47 @@ export function ListSection({
   className?: string;
 }) {
   return (
-    <section
-      className={`nui-list-section ${className ?? ""}`.trim()}
-      aria-busy={loading || undefined}
+    <ListChrome
+      title={title}
+      footer={footer}
+      loading={loading}
+      listRole="list"
+      className={className}
     >
-      {title || loading ? (
-        <div className="nui-list-header">
-          {title ? <h2 className="nui-list-title">{title}</h2> : null}
-          {loading ? <Spinner size={12} /> : null}
-        </div>
-      ) : null}
-      <div className="nui-list" role="list">
-        {children}
-      </div>
-      {footer ? <p className="nui-list-footer">{footer}</p> : null}
-    </section>
+      {children}
+    </ListChrome>
+  );
+}
+
+/** 見出しの付いた、角の丸いひとまとまりのラジオ選択グループである。 */
+export function ListRadioGroup({
+  title,
+  footer,
+  loading = false,
+  name,
+  className,
+  children,
+}: {
+  title?: ReactNode;
+  footer?: ReactNode;
+  loading?: boolean;
+  /** ラジオグループ名。未指定時はコンポーネントごとに一意の名前を割り当てる */
+  name?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const generatedName = useId();
+  const groupName = name ?? `nui-radio-${generatedName}`;
+  return (
+    <ListChrome
+      title={title}
+      footer={footer}
+      loading={loading}
+      listRole="radiogroup"
+      className={className}
+    >
+      <ListRadioGroupContext.Provider value={groupName}>{children}</ListRadioGroupContext.Provider>
+    </ListChrome>
   );
 }
 
@@ -79,33 +202,16 @@ export function ListItem({
   className,
 }: ListItemProps) {
   const dest = href ?? to;
-  const endContent = loading ? (
-    end !== undefined ? (
-      <Skeleton width={48} height={14} />
-    ) : onClick ? (
-      <Spinner size={14} />
-    ) : null
-  ) : (
-    end
-  );
-  const titleContent =
-    title !== undefined && title !== null && title !== "" ? (
-      title
-    ) : loading ? (
-      <Skeleton width="60%" height={14} />
-    ) : null;
   const inner = (
-    <>
-      {start ? <span className="nui-list-item-start">{start}</span> : null}
-      <span className="nui-list-item-body">
-        <span className="nui-list-item-title">{titleContent}</span>
-        {subtitle ? <span className="nui-list-item-subtitle">{subtitle}</span> : null}
-      </span>
-      {endContent ? <span className="nui-list-item-end">{endContent}</span> : null}
-      {chevron ? (
-        <ChevronRight className="nui-list-item-chevron" size={16} aria-hidden="true" />
-      ) : null}
-    </>
+    <ListItemInner
+      title={title}
+      subtitle={subtitle}
+      start={start}
+      end={end}
+      chevron={chevron}
+      loading={loading}
+      showSpinnerWhenLoading={Boolean(onClick)}
+    />
   );
   const interactive = Boolean((dest || onClick) && !disabled);
   const itemProps = {
@@ -149,5 +255,66 @@ export function ListItem({
     <div className="nui-list-row" role="listitem">
       {control}
     </div>
+  );
+}
+
+interface ListRadioItemProps {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  start?: ReactNode;
+  end?: ReactNode;
+  value?: string;
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+  className?: string;
+}
+
+/** `ListRadioGroup` 内のラジオ選択肢の 1 行である。ネイティブの radio 入力で Tab 停止と矢印キー操作を担う。 */
+export function ListRadioItem({
+  title,
+  subtitle,
+  start,
+  end,
+  value,
+  checked,
+  onChange,
+  disabled = false,
+  loading = false,
+  className,
+}: ListRadioItemProps) {
+  const contextName = useContext(ListRadioGroupContext);
+  const fallbackName = useId();
+  const groupName = contextName ?? `nui-radio-${fallbackName}`;
+  const unavailable = disabled || loading;
+
+  return (
+    <label
+      className={`nui-list-item ${unavailable ? "" : "nui-pressable"} ${className ?? ""}`.trim()}
+      data-selected={checked ? "true" : "false"}
+      data-loading={loading ? "true" : "false"}
+      aria-busy={loading || undefined}
+    >
+      <input
+        type="radio"
+        className="nui-list-radio-input"
+        name={groupName}
+        value={value}
+        checked={checked}
+        disabled={unavailable}
+        onChange={() => {
+          if (!unavailable) onChange();
+        }}
+      />
+      <ListItemInner
+        title={title}
+        subtitle={subtitle}
+        start={start}
+        end={end}
+        loading={loading}
+        showSpinnerWhenLoading
+      />
+    </label>
   );
 }

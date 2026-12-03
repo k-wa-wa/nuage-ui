@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useNuageUILabels } from "../shell/labels.js";
 
 export const DEFAULT_ASIDE_WIDTH = 420;
 export const MIN_ASIDE_WIDTH = 320;
@@ -37,6 +38,8 @@ export interface SplitViewProps {
   defaultAsideWidth?: number;
   /** スマホ幅 (< 900px) でサイドバーと右ペインを CSS で自動非表示にするか */
   responsive?: boolean;
+  /** 右ペイン幅調整セパレーターの読み上げラベル */
+  resizerLabel?: string;
 }
 
 function clampWidth(value: number, min: number, max: number): number {
@@ -55,7 +58,9 @@ export function SplitView({
   maxAsideWidth = MAX_ASIDE_WIDTH,
   defaultAsideWidth = DEFAULT_ASIDE_WIDTH,
   responsive = false,
+  resizerLabel,
 }: SplitViewProps) {
+  const labels = useNuageUILabels();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const asideRef = useRef<HTMLElement | null>(null);
   const [internalWidth, setInternalWidth] = useState(() =>
@@ -196,7 +201,7 @@ export function SplitView({
             role="separator"
             tabIndex={0}
             aria-orientation="vertical"
-            aria-label="ペインの幅を調整"
+            aria-label={resizerLabel ?? labels.resizeAside}
             aria-valuemin={minAsideWidth}
             aria-valuemax={maxAsideWidth}
             aria-valuenow={displayWidth}

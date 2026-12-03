@@ -14,7 +14,14 @@ export {
   type NuageProviderProps,
 } from "./provider/NuageProvider.js";
 
-export { AppShell } from "./shell/AppShell.js";
+export { AppShell, type AppShellProps } from "./shell/AppShell.js";
+export {
+  NuageUIProvider,
+  DEFAULT_NUAGE_UI_LABELS,
+  useNuageUILabels,
+  type NuageUILabels,
+  type NuageUIProviderProps,
+} from "./shell/labels.js";
 export {
   useMediaQuery,
   useIsWide,
@@ -60,7 +67,7 @@ export {
   type SelectOption,
 } from "./components/Fields.js";
 export { Container, Grid, Stack } from "./components/Grid.js";
-export { ListItem, ListSection } from "./components/List.js";
+export { ListItem, ListRadioGroup, ListRadioItem, ListSection } from "./components/List.js";
 export { Modal } from "./components/Modal.js";
 export { Page } from "./components/Page.js";
 export { Pagination } from "./components/Pagination.js";

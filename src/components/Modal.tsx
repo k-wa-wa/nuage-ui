@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useNuageUILabels } from "../shell/labels.js";
 import { IconButton } from "./Button.js";
 
 const FOCUSABLE_SELECTOR = [
@@ -85,10 +86,11 @@ export function Modal({
   size = "md",
   closeDisabled = false,
   dismissible = true,
-  closeLabel = "閉じる",
+  closeLabel,
   elevated = false,
   initialFocusRef,
 }: ModalProps) {
+  const labels = useNuageUILabels();
   const isCloseDisabled = closeDisabled || !dismissible;
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -190,7 +192,7 @@ export function Modal({
             {title}
           </h2>
           <IconButton
-            label={closeLabel}
+            label={closeLabel ?? labels.close}
             icon={<X size={18} aria-hidden="true" />}
             disabled={isCloseDisabled}
             onClick={onClose}

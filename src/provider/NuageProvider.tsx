@@ -8,6 +8,7 @@ import {
   useContext,
   useMemo,
 } from "react";
+import { NuageUIProvider, type NuageUILabels } from "../shell/labels.js";
 
 export interface NuageLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
   href: string;
@@ -30,6 +31,8 @@ export interface NuageProviderProps {
   onBack?: () => void;
   /** fallbackHref での遷移ハンドラ（未指定時は window.location.assign() にフォールバック） */
   onNavigate?: (href: string) => void;
+  /** 共通 UI の読み上げラベル等の上書き（NuageUIProvider と組み合わせて利用可能） */
+  labels?: Partial<NuageUILabels>;
 }
 
 export interface NuageContextValue {
@@ -55,6 +58,7 @@ export function NuageProvider({
   canGoBack,
   onBack,
   onNavigate,
+  labels,
 }: NuageProviderProps) {
   const value = useMemo<NuageContextValue>(() => {
     const resolvedCanGoBack = canGoBack ?? false;
@@ -82,7 +86,11 @@ export function NuageProvider({
     };
   }, [Link, renderLink, pathname, canGoBack, onBack, onNavigate]);
 
-  return <NuageContext.Provider value={value}>{children}</NuageContext.Provider>;
+  return (
+    <NuageUIProvider labels={labels}>
+      <NuageContext.Provider value={value}>{children}</NuageContext.Provider>
+    </NuageUIProvider>
+  );
 }
 
 /** NuageProvider が存在する場合はコンテキストを返し、存在しない場合は null を返す。 */

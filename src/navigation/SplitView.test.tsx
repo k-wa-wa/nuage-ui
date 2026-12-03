@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { NuageUIProvider } from "../shell/labels.js";
 import {
   DEFAULT_ASIDE_WIDTH,
   MAX_ASIDE_WIDTH,
@@ -146,5 +147,26 @@ describe("SplitView", () => {
 
     fireEvent.keyDown(sep, { key: "End" });
     expect(onChange).toHaveBeenLastCalledWith(MAX_ASIDE_WIDTH);
+  });
+
+  test("resizerLabel prop と NuageUIProvider の resizeAside でリサイズハンドルのラベルを上書きできる", () => {
+    const { rerender } = render(
+      <NuageUIProvider labels={{ resizeAside: "Resize detail pane" }}>
+        <SplitView sidebar={<div>S</div>} main={<div>M</div>} aside={<div>A</div>} />
+      </NuageUIProvider>,
+    );
+    expect(screen.getByRole("separator", { name: "Resize detail pane" })).toBeTruthy();
+
+    rerender(
+      <NuageUIProvider labels={{ resizeAside: "Resize detail pane" }}>
+        <SplitView
+          sidebar={<div>S</div>}
+          main={<div>M</div>}
+          aside={<div>A</div>}
+          resizerLabel="Custom resizer"
+        />
+      </NuageUIProvider>,
+    );
+    expect(screen.getByRole("separator", { name: "Custom resizer" })).toBeTruthy();
   });
 });

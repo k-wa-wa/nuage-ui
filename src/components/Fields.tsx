@@ -11,6 +11,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { useNuageUILabels } from "../shell/labels.js";
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -139,9 +140,11 @@ interface SearchFieldProps
 
 /** 検索欄である。中身があれば右に消すボタンを出す。 */
 export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField(
-  { value, onChange, placeholder = "検索", clearLabel = "消す", className, ...rest },
+  { value, onChange, placeholder, clearLabel, className, ...rest },
   ref,
 ) {
+  const labels = useNuageUILabels();
+  const resolvedPlaceholder = placeholder ?? labels.search;
   return (
     <div className={`nui-search ${className ?? ""}`.trim()}>
       <Search size={16} className="nui-search-icon" aria-hidden="true" />
@@ -150,8 +153,8 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
         type="search"
         className="nui-input nui-search-input"
         value={value}
-        placeholder={placeholder}
-        aria-label={placeholder}
+        placeholder={resolvedPlaceholder}
+        aria-label={resolvedPlaceholder}
         onChange={(e) => onChange(e.target.value)}
         {...rest}
       />
@@ -159,7 +162,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
         <button
           type="button"
           className="nui-search-clear nui-pressable"
-          aria-label={clearLabel}
+          aria-label={clearLabel ?? labels.clear}
           onClick={() => onChange("")}
         >
           <X size={14} aria-hidden="true" />
