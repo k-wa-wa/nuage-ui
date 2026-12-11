@@ -57,6 +57,7 @@ import { NuageRouterProvider } from "../router.js";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function ToastHarness() {
@@ -880,5 +881,82 @@ describe("@nuage/ui 部品", () => {
           r.style.getPropertyPriority("font-size") === "important",
       ),
     ).toBe(true);
+  });
+
+  test("Page は Toolbar を .nui-page-body の外に固定し、高さを --nui-toolbar-height へ追従させる", () => {
+    const observerState: { target: Element | null; cb: ResizeObserverCallback | null } = {
+      target: null,
+      cb: null,
+    };
+    const disconnect = vi.fn();
+    class ResizeObserverMock {
+      constructor(cb: ResizeObserverCallback) {
+        observerState.cb = cb;
+      }
+      observe(target: Element) {
+        observerState.target = target;
+      }
+      unobserve() {}
+      disconnect() {
+        disconnect();
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ResizeObserverMock);
+
+    let toolbarHeight = 49;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const isToolbar = this.classList?.contains("nui-toolbar");
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 390,
+        bottom: isToolbar ? toolbarHeight : 0,
+        width: 390,
+        height: isToolbar ? toolbarHeight : 0,
+        toJSON: () => ({}),
+      };
+    });
+
+    const { container, unmount } = render(
+      <Page title="管理画面" headerExtra={<div>Filter</div>}>
+        <div>Content</div>
+      </Page>,
+    );
+
+    const pageEl = container.querySelector(".nui-page") as HTMLElement;
+    const toolbarEl = container.querySelector(".nui-toolbar") as HTMLElement;
+    const bodyEl = container.querySelector(".nui-page-body") as HTMLElement;
+
+    expect(toolbarEl.parentElement).toBe(pageEl);
+    expect(bodyEl.contains(toolbarEl)).toBe(false);
+    expect(observerState.target).toBe(toolbarEl);
+    expect(pageEl.style.getPropertyValue("--nui-toolbar-height")).toBe("49px");
+
+    toolbarHeight = 96.4;
+    observerState.cb?.([], {} as ResizeObserver);
+    expect(pageEl.style.getPropertyValue("--nui-toolbar-height")).toBe("97px");
+
+    const styleRules: CSSStyleRule[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (rule instanceof CSSStyleRule) {
+          styleRules.push(rule);
+        }
+      }
+    }
+    const pageRule = styleRules.find((r) => r.selectorText === ".nui-page");
+    const toolbarRule = styleRules.find((r) => r.selectorText === ".nui-toolbar");
+    const contentRule = styleRules.find((r) => r.selectorText === ".nui-page-content");
+    expect(pageRule?.style.overflow).toBe("hidden");
+    expect(toolbarRule?.style.position).toBe("absolute");
+    expect(toolbarRule?.style.top).toBe("0px");
+    expect(contentRule?.style.paddingTop).toContain("--nui-toolbar-height");
+
+    unmount();
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 });
