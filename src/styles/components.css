@@ -260,6 +260,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .nui-page-body {
@@ -273,7 +274,12 @@
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
+  padding-top: var(--nui-toolbar-height, calc(var(--toolbar-height) + var(--safe-top)));
   padding-bottom: calc(var(--space-6) + var(--nui-tabbar-space, 0px) + var(--safe-bottom));
+}
+
+.nui-split .nui-page-content {
+  padding-top: var(--nui-toolbar-height, var(--toolbar-height));
 }
 
 .nui-page:has(.nui-page-footer) .nui-page-content {
@@ -301,10 +307,11 @@ html[data-keyboard-open='true'] .nui-page-footer {
 }
 
 .nui-toolbar {
-  position: sticky;
+  position: absolute;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 20;
-  flex-shrink: 0;
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
   border-bottom: 1px solid var(--line);
   background: var(--bg-glass);

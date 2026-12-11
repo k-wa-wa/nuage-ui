@@ -7,6 +7,7 @@ import {
   type UIEventHandler,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -66,6 +67,7 @@ export function Page({
   const scrollChromeRef = useRef(scrollChrome);
   scrollChromeRef.current = scrollChrome;
   const [localBarsHidden, setLocalBarsHidden] = useState(false);
+  const pageRef = useRef<HTMLDivElement | null>(null);
   const toolbarRef = useRef<HTMLElement | null>(null);
   const scrollStateRef = useRef<AutoHideScrollState>(INITIAL_AUTO_HIDE_SCROLL_STATE);
   const hidBySelfRef = useRef(false);
@@ -123,6 +125,27 @@ export function Page({
     }
   }, [autoHideBars, barsHidden]);
 
+  // ツールバーが本文スクロール領域の外にあるため、実測高さを --nui-toolbar-height へ反映して先頭余白を保つ
+  useLayoutEffect(() => {
+    const pageEl = pageRef.current;
+    const toolbarEl = toolbarRef.current;
+    if (!pageEl || !toolbarEl) return;
+
+    const syncToolbarHeight = () => {
+      const measured = toolbarEl.getBoundingClientRect().height || toolbarEl.offsetHeight;
+      const height = Math.ceil(measured);
+      if (height > 0) {
+        pageEl.style.setProperty("--nui-toolbar-height", `${height}px`);
+      }
+    };
+
+    syncToolbarHeight();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(syncToolbarHeight);
+    observer.observe(toolbarEl);
+    return () => observer.disconnect();
+  }, []);
+
   const handleScroll: UIEventHandler<HTMLDivElement> = useCallback(
     (e: UIEvent<HTMLDivElement>) => {
       onScroll?.(e);
@@ -151,20 +174,20 @@ export function Page({
   }, [autoHideBars, barsHidden, setBarsHidden]);
 
   return (
-    <div className={`nui-page ${className ?? ""}`.trim()}>
+    <div ref={pageRef} className={`nui-page ${className ?? ""}`.trim()}>
+      <Toolbar
+        toolbarRef={toolbarRef}
+        title={title}
+        titleAs={titleAs}
+        subtitle={subtitle}
+        start={start}
+        end={end}
+        extra={headerExtra}
+        autoHide={autoHideBars}
+        hidden={barsHidden}
+        onFocus={handleToolbarFocus}
+      />
       <div ref={scrollRef} className="nui-page-body nui-scroll" onScroll={handleScroll}>
-        <Toolbar
-          toolbarRef={toolbarRef}
-          title={title}
-          titleAs={titleAs}
-          subtitle={subtitle}
-          start={start}
-          end={end}
-          extra={headerExtra}
-          autoHide={autoHideBars}
-          hidden={barsHidden}
-          onFocus={handleToolbarFocus}
-        />
         <div className="nui-page-content">
           {loading ? <LoadingState message={loadingMessage} fill /> : children}
         </div>
