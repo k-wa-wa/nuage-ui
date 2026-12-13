@@ -2,7 +2,7 @@
   "name": "@nuage/ui",
   "version": "0.1.2",
   "type": "module",
-  "description": "Nuage UI 設計標準 (nuage-workspace/docs/ui-design.md) に準拠した React UI コンポーネントライブラリ",
+  "description": "Nuage UI 設計標準 (nuage-workspace/docs/ui/nuage-design.md) に準拠した React UI コンポーネントライブラリ",
   "files": [
     "dist",
     "README.md"
