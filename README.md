@@ -1,6 +1,6 @@
 # @nuage/ui
 
-Nuage UI 設計標準（[nuage-workspace/docs/ui-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui-design.md)）に準拠した、PC・タブレットのブラウザと iPhone の PWA 向けの React UI コンポーネントライブラリである。
+Nuage UI 設計標準（[nuage-workspace/docs/ui/nuage-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui/nuage-design.md)）および [pwa-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui/pwa-design.md) に準拠した、PC・タブレットのブラウザと iPhone の PWA 向けの React UI コンポーネントライブラリである。
 
 - ダークテーマ専用（ライトモード非対応）
 - ルーター非依存のコア（`@nuage/ui`）と、`react-router-dom` 専用アドオン（`@nuage/ui/router`）を分離

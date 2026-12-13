@@ -1,6 +1,6 @@
 /*
  * Nuage のデザイントークン。
- * 値は nuage-workspace/docs/ui-design.md の「2.6 トークン定義リファレンス」と一致させる (ダークテーマ専用)。
+ * 値は nuage-workspace/docs/ui/nuage-design.md の「2.6 トークン定義リファレンス」と一致させる (ダークテーマ専用)。
  * 規約に無いものは、末尾の「拡張」に @nuage/ui が足したものとして分けて置く。
  */
 :root {

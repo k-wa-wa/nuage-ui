@@ -5,7 +5,7 @@
 ## 基本ルール
 
 - ドキュメント・コメントは「である・する調」の言い切りで書く（です・ます調を使わない）。
-- UI 実装は [nuage-workspace/docs/ui-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui-design.md) に従う。
+- UI 実装は [nuage-workspace/docs/ui/nuage-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui/nuage-design.md)（および土台となる [pwa-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui/pwa-design.md)）に従う。
   - `src/styles/tokens.css` 以外の CSS および TSX に生カラー（`#...`, `rgb(...)`, `rgba(...)`, `hsl(...)`, 名前付き色）を書かない。
   - `:hover` は必ず `@media (hover: hover) { ... }` の内側に書く。
   - 変更時は `Validate UI`（`ui-validate.yml`）が通る状態を維持する。

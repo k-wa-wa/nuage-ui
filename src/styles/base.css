@@ -1,5 +1,5 @@
 /*
- * 土台。規約「3. ガードレール」をここで一括して守る。
+ * 土台。nuage-workspace/docs/ui/pwa-design.md「2. ガードレール」をここで一括して守る。
  * 対象は PC・タブレットのブラウザと iPhone の PWA (ホーム画面に追加して開くもの)。
  */
 *,
@@ -8,7 +8,7 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  /* ガードレール 2: モバイル WebKit のタップハイライトを消す */
+  /* pwa-design.md 2.1: モバイル WebKit のタップハイライトを消す */
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -55,7 +55,7 @@ a {
   text-decoration: none;
 }
 
-/* ガードレール 2: キーボード操作の時だけ枠を出す */
+/* pwa-design.md 2.1: キーボード操作の時だけ枠を出す */
 :focus:not(:focus-visible) {
   outline: none;
 }
@@ -65,7 +65,7 @@ a {
   outline-offset: 2px;
 }
 
-/* ガードレール 4: 押せる要素は長押しで文字を選ばない・連打で拡大しない */
+/* pwa-design.md 2.3: 押せる要素は長押しで文字を選ばない・連打で拡大しない */
 button,
 [role='button'],
 a,
@@ -84,7 +84,7 @@ button {
   cursor: pointer;
 }
 
-/* ガードレール 6: iOS が入力欄で画面を拡大しないよう 16px 以上にする (スマホ幅とタッチ端末) */
+/* pwa-design.md 2.4: iOS が入力欄で画面を拡大しないよう 16px 以上にする (スマホ幅とタッチ端末) */
 @media (max-width: 768px), (pointer: coarse) {
   html :is(input, textarea, select) {
     font-size: 16px !important;

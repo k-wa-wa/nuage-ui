@@ -1,6 +1,6 @@
 "use client";
 
-// @nuage/ui: Nuage の UI 規約 (nuage-workspace/docs/ui-design.md) に沿ったルーター非依存 UI ライブラリ。
+// @nuage/ui: Nuage の UI 規約 (nuage-workspace/docs/ui/nuage-design.md) に沿ったルーター非依存 UI ライブラリ。
 // CSS は '@nuage/ui/styles.css' を一度だけ読み込む。react-router-dom 専用部品は '@nuage/ui/router' を参照する。
 
 export {
