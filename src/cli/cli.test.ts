@@ -1118,7 +1118,8 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
   });
 
   test("テスト・生成物・excludeDirs を除外し、設定で対象一覧や有効/無効を変えられる", () => {
-    // tests/, __tests__/, *.test.*, *.spec.*, excludeDirs, generatedTypesFile は検査対象外
+    // tests/, __tests__/, *.test.*, *.spec.*, *.stories.*, excludeDirs, generatedTypesFile は検査対象外
+    // （excludeDirs: ["src/stories"] はディレクトリ除外の確認）
     const cfgExcluded = setupProject({
       ja: baseJa,
       en: baseEn,
