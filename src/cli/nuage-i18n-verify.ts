@@ -5,7 +5,7 @@ import { verifyTranslations } from "./verify.js";
 
 const HELP_TEXT = `Usage: nuage-i18n-verify [--config <path>]
 
-Verify i18n catalogs, ICU syntax/structure, key naming/order, unused keys, generated types freshness, and forbidden API usages.
+Verify i18n catalogs, ICU syntax/structure, key naming/order, unused keys, generated types freshness, forbidden API usages, and hardcoded UI text.
 
 Options:
   -c, --config <path>  Path to i18n config file (default: nuage-i18n.config.mjs)

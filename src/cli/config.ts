@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { NuageI18nConfig } from "../intl/configTypes.js";
+import { DEFAULT_HARDCODED_TEXT_RULES, type HardcodedTextRules } from "../intl/hardcodedText.js";
 import { DEFAULT_KEY_NAMING_RULES, type KeyNamingRules } from "../intl/naming.js";
 
 export const DEFAULT_CONFIG_FILENAMES = ["nuage-i18n.config.mjs", "nuage-i18n.config.js"] as const;
@@ -28,6 +29,15 @@ const KNOWN_CONFIG_KEYS = new Set<string>([
   "checkForbiddenApis",
   "forbiddenIdentifiers",
   "excludeDirs",
+  "hardcodedText",
+]);
+
+const KNOWN_HARDCODED_TEXT_KEYS = new Set<string>([
+  "enabled",
+  "allow",
+  "jsxAttributes",
+  "objectProperties",
+  "callNames",
 ]);
 
 const KNOWN_KEY_NAMING_RULE_KEYS = new Set<string>([
@@ -48,6 +58,14 @@ export interface NormalizedKeyNamingRules {
   itemRoleDescriptions: Readonly<Record<string, string>>;
 }
 
+export interface NormalizedHardcodedTextRules {
+  enabled: boolean;
+  allow: ReadonlySet<string>;
+  jsxAttributes: ReadonlySet<string>;
+  objectProperties: ReadonlySet<string>;
+  callNames: ReadonlySet<string>;
+}
+
 export interface ResolvedI18nConfig {
   baseDir: string;
   localesDir: string;
@@ -63,6 +81,7 @@ export interface ResolvedI18nConfig {
   checkForbiddenApis: boolean;
   forbiddenIdentifiers: ReadonlySet<string>;
   excludeDirs: readonly string[];
+  hardcodedText: NormalizedHardcodedTextRules | null;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -121,6 +140,69 @@ function parseUniqueStringArray(value: unknown, key: string): string[] {
     out.push(item);
   }
   return out;
+}
+
+function parseStringSet(value: unknown, key: string): Set<string> {
+  if (!Array.isArray(value)) {
+    throw new Error(`Invalid i18n config: "${key}" must be an array of strings`);
+  }
+  const out = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== "string" || item.trim() === "") {
+      throw new Error(`Invalid i18n config: "${key}" entries must be non-empty strings`);
+    }
+    out.add(item);
+  }
+  return out;
+}
+
+function normalizeHardcodedTextRules(raw: unknown): NormalizedHardcodedTextRules | null {
+  if (raw === undefined) {
+    return {
+      enabled: true,
+      allow: new Set(),
+      jsxAttributes: new Set(DEFAULT_HARDCODED_TEXT_RULES.jsxAttributes),
+      objectProperties: new Set(DEFAULT_HARDCODED_TEXT_RULES.objectProperties),
+      callNames: new Set(DEFAULT_HARDCODED_TEXT_RULES.callNames),
+    };
+  }
+  if (raw === null) {
+    return null;
+  }
+  if (!isPlainObject(raw)) {
+    throw new Error('Invalid i18n config: "hardcodedText" must be an object, null, or undefined');
+  }
+  const unknownKeys = Object.keys(raw).filter((k) => !KNOWN_HARDCODED_TEXT_KEYS.has(k));
+  if (unknownKeys.length > 0) {
+    throw new Error(
+      `Invalid i18n config: unknown hardcodedText key(s): ${unknownKeys.join(", ")}`,
+    );
+  }
+  const rules = raw as HardcodedTextRules;
+  let enabled = true;
+  if (rules.enabled !== undefined) {
+    if (typeof rules.enabled !== "boolean") {
+      throw new Error('Invalid i18n config: "hardcodedText.enabled" must be a boolean');
+    }
+    enabled = rules.enabled;
+  }
+
+  return {
+    enabled,
+    allow: rules.allow !== undefined ? parseStringSet(rules.allow, "hardcodedText.allow") : new Set(),
+    jsxAttributes:
+      rules.jsxAttributes !== undefined
+        ? parseStringSet(rules.jsxAttributes, "hardcodedText.jsxAttributes")
+        : new Set(DEFAULT_HARDCODED_TEXT_RULES.jsxAttributes),
+    objectProperties:
+      rules.objectProperties !== undefined
+        ? parseStringSet(rules.objectProperties, "hardcodedText.objectProperties")
+        : new Set(DEFAULT_HARDCODED_TEXT_RULES.objectProperties),
+    callNames:
+      rules.callNames !== undefined
+        ? parseStringSet(rules.callNames, "hardcodedText.callNames")
+        : new Set(DEFAULT_HARDCODED_TEXT_RULES.callNames),
+  };
 }
 
 function normalizeKeyNamingRules(raw: unknown): NormalizedKeyNamingRules | null {
@@ -274,6 +356,7 @@ export function resolveI18nConfig(
 
   const i18nDirs = resolvePathList(rawConfig, "i18nDir", baseDir, checkForbiddenApis);
   const keyNamingRules = normalizeKeyNamingRules(rawConfig.keyNamingRules);
+  const hardcodedText = normalizeHardcodedTextRules(rawConfig.hardcodedText);
 
   const typeName =
     rawConfig.typeName !== undefined
@@ -318,6 +401,7 @@ export function resolveI18nConfig(
     checkForbiddenApis,
     forbiddenIdentifiers,
     excludeDirs,
+    hardcodedText,
   };
 }
 

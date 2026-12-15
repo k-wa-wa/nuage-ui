@@ -1,5 +1,6 @@
 "use client";
 
+import type { HardcodedTextRules } from "./hardcodedText.js";
 import type { KeyNamingRules } from "./naming.js";
 
 /**
@@ -30,4 +31,6 @@ export interface NuageI18nConfig {
   forbiddenIdentifiers?: readonly string[];
   /** ソース走査から追加で除外するディレクトリパス一覧。 */
   excludeDirs?: readonly string[];
+  /** 画面表示文言の直書き検査ルール。省略時は既定ルールで有効、`null` で無効化する。 */
+  hardcodedText?: HardcodedTextRules | null;
 }

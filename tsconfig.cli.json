@@ -14,5 +14,10 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["node"]
   },
-  "include": ["src/cli/**/*.ts", "src/intl/naming.ts", "src/intl/configTypes.ts"]
+  "include": [
+    "src/cli/**/*.ts",
+    "src/intl/naming.ts",
+    "src/intl/hardcodedText.ts",
+    "src/intl/configTypes.ts"
+  ]
 }
