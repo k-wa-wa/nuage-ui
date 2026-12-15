@@ -1078,8 +1078,48 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
     expect(trailingThrown).not.toContain('"A"');
   });
 
+  test("*.stories.* は既定で直書き文言検査から除外され、通常ファイルと未使用キー走査は維持される", () => {
+    // excludeDirs に指定しなくても *.stories.tsx / *.stories.ts は直書き文言検査から除外される
+    // 一方で未使用キー検出の走査対象からは除外されない
+    const cfgStoriesOnly = setupProject({
+      ja: { ...baseJa, "story.label": "ストーリー専用" },
+      en: { ...baseEn, "story.label": "Story only" },
+      codeFiles: {
+        ...baseCode,
+        "src/components/Button.stories.tsx":
+          "export const meta = { title: 'UI/ボタン', label: 'story.label' };\nexport const Default = () => <button label=\"ストーリー\">サンプル</button>;\n",
+        "src/components/Panel.stories.ts":
+          "export const storyConfig = { title: 'パネル', placeholder: '入力例' };\n",
+      },
+    });
+    expect(verifyTranslations(cfgStoriesOnly)).toEqual({ count: 4, catalogs: 2 });
+
+    // 通常ファイルの直書き文言は引き続き検出される
+    const cfgWithRegularViolation = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      codeFiles: {
+        ...baseCode,
+        "src/components/Button.stories.tsx":
+          "export const Default = () => <button label=\"ストーリー\">サンプル</button>;\n",
+        "src/components/Button.tsx":
+          "export const Button = () => <button label=\"本番直書き\">送信</button>;\n",
+      },
+    });
+    let thrown = "";
+    try {
+      verifyTranslations(cfgWithRegularViolation);
+    } catch (err) {
+      thrown = err instanceof Error ? err.message : String(err);
+    }
+    expect(thrown).toContain('src/components/Button.tsx:1:43 [JSX attribute "label"] "本番直書き"');
+    expect(thrown).toContain('src/components/Button.tsx:1:51 [JSX text] "送信"');
+    expect(thrown).not.toContain("Button.stories.tsx");
+  });
+
   test("テスト・生成物・excludeDirs を除外し、設定で対象一覧や有効/無効を変えられる", () => {
-    // tests/, __tests__/, *.test.*, *.spec.*, excludeDirs, generatedTypesFile は検査対象外
+    // tests/, __tests__/, *.test.*, *.spec.*, *.stories.*, excludeDirs, generatedTypesFile は検査対象外
+    // （excludeDirs: ["src/stories"] はディレクトリ除外の確認）
     const cfgExcluded = setupProject({
       ja: baseJa,
       en: baseEn,
