@@ -189,6 +189,21 @@ describe("設定読み込みと検証 (resolveI18nConfig / loadI18nConfig)", () 
     ).toThrow(/"keyNamingRules\.itemRoleDescriptions\.title" must be a non-empty string/);
     expect(() =>
       resolveI18nConfig(
+        {
+          ...validRawConfig,
+          keyNamingRules: {
+            ...baseRules,
+            itemRoles: ["heading"],
+            itemRoleDescriptions: { heding: "Section heading" },
+          },
+        },
+        base,
+      ),
+    ).toThrow(
+      /Invalid i18n config: "keyNamingRules\.itemRoleDescriptions" has unknown role\(s\): heding/,
+    );
+    expect(() =>
+      resolveI18nConfig(
         { ...validRawConfig, keyNamingRules: { ...baseRules, itemRoles: [] } },
         base,
       ),

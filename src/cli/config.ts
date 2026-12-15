@@ -201,6 +201,15 @@ function normalizeKeyNamingRules(raw: unknown): NormalizedKeyNamingRules | null 
         'Invalid i18n config: "keyNamingRules.itemRoleDescriptions" must be a plain object',
       );
     }
+    const itemRoleSet = new Set(itemRoles);
+    const unknownDescRoles = Object.keys(rules.itemRoleDescriptions).filter(
+      (role) => !itemRoleSet.has(role),
+    );
+    if (unknownDescRoles.length > 0) {
+      throw new Error(
+        `Invalid i18n config: "keyNamingRules.itemRoleDescriptions" has unknown role(s): ${unknownDescRoles.join(", ")}`,
+      );
+    }
     const normalizedDescriptions: Record<string, string> = {};
     for (const [role, desc] of Object.entries(rules.itemRoleDescriptions)) {
       if (typeof desc !== "string" || desc.trim() === "") {
