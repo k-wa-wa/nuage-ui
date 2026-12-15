@@ -15,6 +15,10 @@ execFileSync(tscBin, ['-p', path.join(ROOT, 'tsconfig.build.json')], {
 	cwd: ROOT,
 	stdio: 'inherit'
 })
+execFileSync(tscBin, ['-p', path.join(ROOT, 'tsconfig.cli.build.json')], {
+	cwd: ROOT,
+	stdio: 'inherit'
+})
 
 fs.mkdirSync(DIST_STYLES, { recursive: true })
 for (const entry of fs.readdirSync(SRC_STYLES)) {
@@ -23,12 +27,21 @@ for (const entry of fs.readdirSync(SRC_STYLES)) {
 	}
 }
 
-for (const entry of ['index.js', 'router.js']) {
+for (const entry of ['index.js', 'router.js', 'intl.js']) {
 	const filePath = path.join(DIST_DIR, entry)
 	const content = fs.readFileSync(filePath, 'utf8')
 	if (!content.startsWith('"use client";') && !content.startsWith("'use client';")) {
 		throw new Error(`Expected "use client" directive at top of ${filePath}`)
 	}
+}
+
+for (const entry of ['cli/nuage-i18n-types.js', 'cli/nuage-i18n-verify.js']) {
+	const filePath = path.join(DIST_DIR, entry)
+	const content = fs.readFileSync(filePath, 'utf8')
+	if (!content.startsWith('#!/usr/bin/env node\n')) {
+		throw new Error(`Expected node shebang at top of ${filePath}`)
+	}
+	fs.chmodSync(filePath, 0o755)
 }
 
 console.log('Built @nuage/ui into dist/')

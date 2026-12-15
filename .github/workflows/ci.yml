@@ -36,10 +36,11 @@ jobs:
 
       - name: Verify package outputs
         run: |
-          for f in dist/index.js dist/index.d.ts dist/router.js dist/router.d.ts dist/styles/index.css dist/styles/tokens.css dist/styles/components.css; do
+          for f in dist/index.js dist/index.d.ts dist/intl.js dist/intl.d.ts dist/router.js dist/router.d.ts dist/cli/nuage-i18n-types.js dist/cli/nuage-i18n-verify.js dist/styles/index.css dist/styles/tokens.css dist/styles/components.css; do
             test -f "$f" || { echo "Missing build output: $f"; exit 1; }
           done
           head -n 1 dist/index.js | grep -q '"use client"'
+          head -n 1 dist/intl.js | grep -q '"use client"'
           head -n 1 dist/router.js | grep -q '"use client"'
           npm pack --dry-run
 

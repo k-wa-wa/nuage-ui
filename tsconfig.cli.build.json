@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.cli.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": false,
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src/cli/**/*.ts", "src/intl/naming.ts", "src/intl/configTypes.ts"],
+  "exclude": ["src/cli/**/*.test.ts"]
+}

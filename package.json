@@ -1,16 +1,24 @@
 {
   "name": "@nuage/ui",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
   "description": "Nuage UI 設計標準 (nuage-workspace/docs/ui/nuage-design.md) に準拠した React UI コンポーネントライブラリ",
   "files": [
     "dist",
     "README.md"
   ],
+  "bin": {
+    "nuage-i18n-types": "./dist/cli/nuage-i18n-types.js",
+    "nuage-i18n-verify": "./dist/cli/nuage-i18n-verify.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./intl": {
+      "types": "./dist/intl.d.ts",
+      "default": "./dist/intl.js"
     },
     "./router": {
       "types": "./dist/router.d.ts",
@@ -22,19 +30,27 @@
     "./components.css": "./dist/styles/components.css"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.cli.json --noEmit",
     "test": "vitest run",
     "build": "node scripts/build.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "typescript": "^5.0.0 || ^6.0.0"
+  },
   "peerDependencies": {
     "lucide-react": "^1.81.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-intl": "^12.0.0",
     "react-router-dom": "^6.30.1"
   },
   "peerDependenciesMeta": {
+    "react-intl": {
+      "optional": true
+    },
     "react-router-dom": {
       "optional": true
     }
@@ -43,9 +59,11 @@
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/ibm-plex-sans-jp": "^5.3.1",
+    "@formatjs/intl": "^6.2.1",
     "@storybook/react-vite": "10.5.6",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
+    "@types/node": "^22.15.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
@@ -53,6 +71,7 @@
     "lucide-react": "^1.86.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-intl": "^12.2.3",
     "react-router-dom": "6.30.1",
     "storybook": "10.5.6",
     "typescript": "~6.0.2",
