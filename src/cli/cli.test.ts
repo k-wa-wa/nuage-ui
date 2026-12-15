@@ -9,8 +9,9 @@ import { parseCliArgs } from "./cliArgs.js";
 import { loadI18nConfig, resolveI18nConfig, type ResolvedI18nConfig } from "./config.js";
 import { generateMessageArgsFile, generateMessageArgsSource, runGenerateTypes } from "./generate-types.js";
 import type { NuageI18nConfig } from "../intl/configTypes.js";
+import { DEFAULT_HARDCODED_TEXT_RULES } from "../intl/hardcodedText.js";
 import { DEFAULT_KEY_NAMING_RULES } from "../intl/naming.js";
-import { verifyTranslations } from "./verify.js";
+import { findHardcodedUiText, verifyTranslations } from "./verify.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -95,6 +96,62 @@ describe("設定読み込みと検証 (resolveI18nConfig / loadI18nConfig)", () 
     expect(() =>
       resolveI18nConfig({ ...validRawConfig, checkForbiddenAPIs: false, excludeDir: ["tmp"] }, base),
     ).toThrow(/unknown config key\(s\): checkForbiddenAPIs, excludeDir/);
+  });
+
+  test("hardcodedText のバリデーションと既定値・カスタマイズを検証する", () => {
+    const base = "/tmp/app";
+    const defaultResolved = resolveI18nConfig(validRawConfig, base);
+    expect(defaultResolved.hardcodedText?.enabled).toBe(true);
+    expect(defaultResolved.hardcodedText?.allow).toEqual(new Set());
+    expect(defaultResolved.hardcodedText?.jsxAttributes).toEqual(
+      new Set(DEFAULT_HARDCODED_TEXT_RULES.jsxAttributes),
+    );
+    expect(defaultResolved.hardcodedText?.objectProperties).toEqual(
+      new Set(DEFAULT_HARDCODED_TEXT_RULES.objectProperties),
+    );
+    expect(defaultResolved.hardcodedText?.callNames).toEqual(
+      new Set(DEFAULT_HARDCODED_TEXT_RULES.callNames),
+    );
+
+    expect(resolveI18nConfig({ ...validRawConfig, hardcodedText: null }, base).hardcodedText).toBeNull();
+
+    const customResolved = resolveI18nConfig(
+      {
+        ...validRawConfig,
+        hardcodedText: {
+          allow: ["Nuage Notify"],
+          jsxAttributes: [...DEFAULT_HARDCODED_TEXT_RULES.jsxAttributes, "tooltip"],
+          callNames: ["customAlert"],
+        },
+      },
+      base,
+    );
+    expect(customResolved.hardcodedText?.allow).toEqual(new Set(["Nuage Notify"]));
+    expect(customResolved.hardcodedText?.jsxAttributes.has("tooltip")).toBe(true);
+    expect(customResolved.hardcodedText?.jsxAttributes.has("aria-label")).toBe(true);
+    expect(customResolved.hardcodedText?.callNames).toEqual(new Set(["customAlert"]));
+    expect(customResolved.hardcodedText?.objectProperties).toEqual(
+      new Set(DEFAULT_HARDCODED_TEXT_RULES.objectProperties),
+    );
+
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, hardcodedText: "invalid" }, base),
+    ).toThrow(/"hardcodedText" must be an object, null, or undefined/);
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, hardcodedText: { unknownKey: true } }, base),
+    ).toThrow(/unknown hardcodedText key\(s\): unknownKey/);
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, hardcodedText: { enabled: "yes" } }, base),
+    ).toThrow(/"hardcodedText\.enabled" must be a boolean/);
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, hardcodedText: { allow: "Nuage Notify" } }, base),
+    ).toThrow(/"hardcodedText\.allow" must be an array of strings/);
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, hardcodedText: { allow: [""] } }, base),
+    ).toThrow(/"hardcodedText\.allow" entries must be non-empty strings/);
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, hardcodedText: { jsxAttributes: [123] } }, base),
+    ).toThrow(/"hardcodedText\.jsxAttributes" entries must be non-empty strings/);
   });
 
   test("独自の keyNamingRules の全バリデーション分岐と正常な配列指定を検証する", () => {
@@ -379,6 +436,8 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
     keyNamingRules?: NuageI18nConfig["keyNamingRules"];
     checkForbiddenApis?: boolean;
     generateTypes?: boolean;
+    hardcodedText?: NuageI18nConfig["hardcodedText"];
+    excludeDirs?: NuageI18nConfig["excludeDirs"];
   }): ResolvedI18nConfig {
     const dir = createTempDir();
     const localesDir = path.join(dir, "src/i18n/locales");
@@ -409,6 +468,8 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
         i18nDir: "src/i18n",
         keyNamingRules: options.keyNamingRules,
         checkForbiddenApis: options.checkForbiddenApis ?? true,
+        hardcodedText: options.hardcodedText,
+        excludeDirs: options.excludeDirs,
       },
       dir,
     );
@@ -780,6 +841,326 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
       /"srcDir" directory does not exist/,
     );
   });
+
+  test("画面に出る文言の直書き 4 種を検出し、場所・理由・直し方を出す", () => {
+    const cfg = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      codeFiles: {
+        ...baseCode,
+        "src/pages/Hardcoded.tsx": [
+          "export function Hardcoded({ r, ok }: { r: { count: number }; ok: boolean }) {",
+          "  const items = [",
+          "    { label: '日本語', description: `説明 ${r.count}` },",
+          "    { title: '通知', body: 'テスト本文', placeholder: '入力' },",
+          "  ];",
+          "  return (",
+          "    <div>",
+          "      <p>直接書いた本文</p>",
+          "      <span>{'式コンテナの文言'}</span>",
+          "      <span>{ok ? 'はい' : 'いいえ'}</span>",
+          "      <button aria-label=\"リアクション\" title={'ツールチップ'} />",
+          "      <input placeholder={`検索 ${r.count}`} />",
+          "      <img alt={`画像`} />",
+          "      <VideoPlayer label=\"日本語\" />",
+          "      {items.length}",
+          "    </div>",
+          "  );",
+          "}",
+        ].join("\n"),
+        "src/sw.ts": [
+          "declare const self: { registration: { showNotification(t: string, o?: { body?: string }): void } };",
+          "export function notify() {",
+          "  self.registration.showNotification('直書き通知', { body: '詳細メッセージ' });",
+          "  alert('警告');",
+          "  confirm(`確認 ${1}`);",
+          "}",
+        ].join("\n"),
+      },
+    });
+
+    let thrown = "";
+    try {
+      verifyTranslations(cfg);
+    } catch (err) {
+      thrown = err instanceof Error ? err.message : String(err);
+    }
+
+    expect(thrown).toContain("Hardcoded UI text detected");
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:8:10 [JSX text] "直接書いた本文"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:9:14 [JSX text] "式コンテナの文言"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:10:19 [JSX text] "はい"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:10:26 [JSX text] "いいえ"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:11:26 [JSX attribute "aria-label"] "リアクション"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:11:42 [JSX attribute "title"] "ツールチップ"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:12:27 [JSX attribute "placeholder"]');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:13:17 [JSX attribute "alt"] "画像"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:14:26 [JSX attribute "label"] "日本語"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:3:14 [object property "label"] "日本語"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:3:34 [object property "description"]');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:4:14 [object property "title"] "通知"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:4:26 [object property "body"] "テスト本文"');
+    expect(thrown).toContain('src/pages/Hardcoded.tsx:4:48 [object property "placeholder"] "入力"');
+    expect(thrown).toContain('src/sw.ts:3:38 [call "showNotification"] "直書き通知"');
+    expect(thrown).toContain('src/sw.ts:3:55 [object property "body"] "詳細メッセージ"');
+    expect(thrown).toContain('src/sw.ts:4:9 [call "alert"] "警告"');
+    expect(thrown).toContain('src/sw.ts:5:11 [call "confirm"]');
+    expect(thrown).toContain("Hint:");
+    expect(thrown).toContain("src/i18n/locales");
+    expect(thrown).toContain("t()");
+    expect(thrown).toContain("hardcodedText.allow");
+    expect(thrown).toContain("nuage-i18n-ignore");
+  });
+
+  test("記号・数字・式だけのテンプレートリテラル・画面に出ない文字列は通過する", () => {
+    const cfg = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      codeFiles: {
+        ...baseCode,
+        "src/api/alerts.ts": [
+          "class ApiError extends Error {}",
+          "export function fetchAlerts(mode: string) {",
+          "  console.log('デバッグログ', { title: 'debug', body: 'payload' });",
+          "  if (mode === 'expired') {",
+          "    throw new ApiError('認証が切れた。');",
+          "  }",
+          "  throw new Error('サーバーエラー');",
+          "}",
+        ].join("\n"),
+        "src/pages/Safe.tsx": [
+          "type ItemShape = { label: '型定義の文字列' };",
+          "export function Safe({ r, t, items }: { r: { name: string; count: number }; t: (k: string) => string; items: { kind: string }[] }) {",
+          "  const meta = { id: 'alerts', kind: 'firing', path: '/alerts', 'aria-label': t('alerts.title') };",
+          "  return (",
+          "    <div className=\"box\" data-kind=\"firing\">",
+          "      <span>:{r.name}:</span>",
+          "      <span>123 !@#</span>",
+          "      <span>&nbsp;&times;&hellip;</span>",
+          "      <span>{'   '}</span>",
+          "      <span>{`#${r.count}`}</span>",
+          "      <span>{r.name === 'bot' ? t('alerts.title') : t('common.repliesCount')}</span>",
+          "      <span>{items.filter((x) => x.kind === 'firing').length}</span>",
+          "      <button aria-label={`:${r.name}:`} title={t('alerts.title')} placeholder=\"---\" />",
+          "      {meta.id}",
+          "    </div>",
+          "  );",
+          "}",
+        ].join("\n"),
+      },
+    });
+
+    expect(verifyTranslations(cfg)).toEqual({ count: 3, catalogs: 2 });
+
+    // テンプレートリテラルの地の部分に文字があれば落とす
+    const cfgTemplateFail = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      codeFiles: {
+        ...baseCode,
+        "src/pages/Reaction.tsx":
+          "export const View = ({ r }: { r: { count: number } }) => <span aria-label={`${r.count} 人`} />;\n",
+      },
+    });
+    expect(() => verifyTranslations(cfgTemplateFail)).toThrow(
+      /Reaction\.tsx:1:76 \[JSX attribute "aria-label"\] "`\$\{r\.count\} 人`"/,
+    );
+  });
+
+  test("許可リスト (allow) と ignore コメント（理由あり・理由空）が仕様どおりに動く", () => {
+    const cfgAllowAndIgnore = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      hardcodedText: {
+        allow: ["Nuage Notify"],
+      },
+      codeFiles: {
+        ...baseCode,
+        "src/pages/Brand.tsx": [
+          "declare const self: { registration: { showNotification(t: string, o?: { body?: string }): void } };",
+          "export function Brand({ t }: { t: (k: string) => string }) {",
+          "  self.registration.showNotification('Nuage Notify', { body: t('alerts.title') });",
+          "  // nuage-i18n-ignore: 仮の識別子表示",
+          "  const cfg = { label: 'DEBUG-LABEL' };",
+          "  const inline = { title: 'INLINE-TITLE' }; // nuage-i18n-ignore: テスト用の固定見出し",
+          "  return (",
+          "    <div>",
+          "      <h1>Nuage Notify</h1>",
+          "      <img alt=\"Nuage Notify\" />",
+          "      {/* nuage-i18n-ignore: 固有名称 */}",
+          "      <span>Special Text</span>",
+          "      <span>Inline JSX</span> {/* nuage-i18n-ignore: 同行コメント */}",
+          "      {cfg.label}",
+          "      {inline.title}",
+          "    </div>",
+          "  );",
+          "}",
+        ].join("\n"),
+      },
+    });
+    expect(verifyTranslations(cfgAllowAndIgnore)).toEqual({ count: 3, catalogs: 2 });
+
+    // allow に完全一致しないものは落ち、2行前の ignore も効かない
+    const cfgNotAllowed = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      hardcodedText: { allow: ["Nuage Notify"] },
+      codeFiles: {
+        ...baseCode,
+        "src/pages/BadBrand.tsx": [
+          "// nuage-i18n-ignore: 2行上なので無効",
+          "const dummy = 1;",
+          "export const Bad = () => <span>Nuage Notify Pro</span>;",
+        ].join("\n"),
+      },
+    });
+    expect(() => verifyTranslations(cfgNotAllowed)).toThrow(
+      /BadBrand\.tsx:3:32 \[JSX text\] "Nuage Notify Pro"/,
+    );
+
+    // 理由が空の ignore コメントは、それ自体を違反として落とし直後の違反も抑止しない
+    const cfgEmptyReason = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      codeFiles: {
+        ...baseCode,
+        "src/pages/EmptyIgnore.tsx": [
+          "// nuage-i18n-ignore:",
+          "export const item = { label: '見出し' };",
+          "// nuage-i18n-ignore",
+          "export const View = () => (",
+          "  <div>",
+          "    {/* nuage-i18n-ignore:   */}",
+          "    <span>本文</span>",
+          "  </div>",
+          ");",
+        ].join("\n"),
+      },
+    });
+    let thrown = "";
+    try {
+      verifyTranslations(cfgEmptyReason);
+    } catch (err) {
+      thrown = err instanceof Error ? err.message : String(err);
+    }
+    expect(thrown).toContain('EmptyIgnore.tsx:1:1 [ignore directive] "// nuage-i18n-ignore:"');
+    expect(thrown).toContain('EmptyIgnore.tsx:2:30 [object property "label"] "見出し"');
+    expect(thrown).toContain('EmptyIgnore.tsx:3:1 [ignore directive] "// nuage-i18n-ignore"');
+    expect(thrown).toContain('EmptyIgnore.tsx:6:6 [ignore directive] "/* nuage-i18n-ignore: */"');
+    expect(thrown).toContain('EmptyIgnore.tsx:7:11 [JSX text] "本文"');
+
+    // 行末の ignore コメントはその行だけを抑止し、次の行の違反は見逃さない
+    const cfgTrailingIgnore = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      codeFiles: {
+        ...baseCode,
+        "src/pages/TrailingIgnore.tsx": [
+          "export const a = { label: 'A' }; // nuage-i18n-ignore: 行末のみ",
+          "export const b = { label: 'B' };",
+          "export const View = () => (",
+          "  <div>",
+          "    <b>A</b> {/* nuage-i18n-ignore: 行末JSXのみ */}",
+          "    <i>B</i>",
+          "  </div>",
+          ");",
+        ].join("\n"),
+      },
+    });
+    let trailingThrown = "";
+    try {
+      verifyTranslations(cfgTrailingIgnore);
+    } catch (err) {
+      trailingThrown = err instanceof Error ? err.message : String(err);
+    }
+    expect(trailingThrown).toContain('TrailingIgnore.tsx:2:27 [object property "label"] "B"');
+    expect(trailingThrown).toContain('TrailingIgnore.tsx:6:8 [JSX text] "B"');
+    expect(trailingThrown).not.toContain('"A"');
+  });
+
+  test("テスト・生成物・excludeDirs を除外し、設定で対象一覧や有効/無効を変えられる", () => {
+    // tests/, __tests__/, *.test.*, *.spec.*, excludeDirs, generatedTypesFile は検査対象外
+    const cfgExcluded = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      excludeDirs: ["src/stories"],
+      codeFiles: {
+        ...baseCode,
+        "src/tests/helper.tsx": "export const T = () => <div>テスト専用</div>;\n",
+        "src/pages/__tests__/helper.tsx": "export const T2 = () => <div>テスト専用2</div>;\n",
+        "src/pages/App.test.tsx": "export const T3 = () => <button label=\"テスト\" />;\n",
+        "src/pages/App.spec.ts": "export const obj = { label: 'スペック' };\n",
+        "src/stories/Button.stories.tsx": "export const S = () => <button label=\"ストーリー\" />;\n",
+      },
+    });
+    expect(verifyTranslations(cfgExcluded)).toEqual({ count: 3, catalogs: 2 });
+
+    // generatedTypesFile 自身に文字列リテラルがあっても除外される
+    const violationsFromDirectCall = findHardcodedUiText({
+      srcDirs: [path.dirname(cfgExcluded.srcDirs[0])],
+      baseDir: cfgExcluded.baseDir,
+      excludedPaths: [cfgExcluded.localesDir, cfgExcluded.generatedTypesFile, ...cfgExcluded.excludeDirs],
+      rules: cfgExcluded.hardcodedText!,
+    });
+    expect(violationsFromDirectCall).toEqual([]);
+
+    // 設定で対象一覧を変更（追加・置き換え）できる
+    const cfgCustomLists = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      hardcodedText: {
+        jsxAttributes: ["tooltip"],
+        objectProperties: [...DEFAULT_HARDCODED_TEXT_RULES.objectProperties, "caption"],
+        callNames: ["notifyUser"],
+      },
+      codeFiles: {
+        ...baseCode,
+        "src/pages/Custom.tsx": [
+          "declare function notifyUser(msg: string): void;",
+          "export function Custom() {",
+          "  alert('既定の関数だが置き換え済みなので対象外');",
+          "  notifyUser('独自関数で検出');",
+          "  const data = { caption: '追加キーで検出' };",
+          "  return <div title=\"置き換え済みなので対象外\" tooltip=\"独自属性で検出\">{data.caption.length}</div>;",
+          "}",
+        ].join("\n"),
+      },
+    });
+    let customThrown = "";
+    try {
+      verifyTranslations(cfgCustomLists);
+    } catch (err) {
+      customThrown = err instanceof Error ? err.message : String(err);
+    }
+    expect(customThrown).toContain('Custom.tsx:4:14 [call "notifyUser"] "独自関数で検出"');
+    expect(customThrown).toContain('Custom.tsx:5:27 [object property "caption"] "追加キーで検出"');
+    expect(customThrown).toContain('Custom.tsx:6:44 [JSX attribute "tooltip"] "独自属性で検出"');
+    expect(customThrown).not.toContain("既定の関数だが置き換え済みなので対象外");
+    expect(customThrown).not.toContain("置き換え済みなので対象外");
+
+    // hardcodedText: null および enabled: false で無効化できる
+    const cfgDisabledNull = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      hardcodedText: null,
+      codeFiles: {
+        ...baseCode,
+        "src/pages/Plain.tsx": "export const Plain = () => <div>直書き</div>;\n",
+      },
+    });
+    expect(verifyTranslations(cfgDisabledNull)).toEqual({ count: 3, catalogs: 2 });
+
+    const cfgDisabledFlag = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      hardcodedText: { enabled: false },
+      codeFiles: {
+        ...baseCode,
+        "src/pages/Plain.tsx": "export const Plain = () => <div>直書き</div>;\n",
+      },
+    });
+    expect(verifyTranslations(cfgDisabledFlag)).toEqual({ count: 3, catalogs: 2 });
+  });
 });
 
 describe("ビルド済み CLI bin の通し実行 (shebang / naming.js 解決 / exitCode)", () => {
@@ -875,5 +1256,19 @@ describe("ビルド済み CLI bin の通し実行 (shebang / naming.js 解決 / 
     });
     expect(badRes.status).toBe(1);
     expect(badRes.stderr).toContain("unknown config key(s): keyNamingRule");
+
+    // 画面文言の直書きがあると終了コード 1 になり、allow 指定で通る
+    fs.writeFileSync(
+      path.join(appDir, "src/pages/App.tsx"),
+      "export const id = 'alerts.title';\nexport const View = () => <button aria-label=\"Nuage Notify\">直書き</button>;\n",
+      "utf8",
+    );
+    const hardcodedRes = spawnSync(verifyBin, ["--config", "nuage-i18n.config.mjs"], {
+      cwd: appDir,
+      encoding: "utf8",
+    });
+    expect(hardcodedRes.status).toBe(1);
+    expect(hardcodedRes.stderr).toContain('App.tsx:2:46 [JSX attribute "aria-label"] "Nuage Notify"');
+    expect(hardcodedRes.stderr).toContain('App.tsx:2:61 [JSX text] "直書き"');
   });
 });

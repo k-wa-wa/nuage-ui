@@ -8,12 +8,20 @@ import {
 import ts from "typescript";
 import {
   validateConfigDirectories,
+  type NormalizedHardcodedTextRules,
   type NormalizedKeyNamingRules,
   type ResolvedI18nConfig,
 } from "./config.js";
 import { generateMessageArgsSource } from "./generate-types.js";
+import {
+  collectHardcodedTextViolationsFromSourceFile,
+  formatHardcodedTextError,
+  type HardcodedTextViolation,
+} from "./hardcodedTextVerify.js";
 
 const IGNORED_DIRECTORY_NAMES = new Set(["node_modules", ".git", ".next", "dist"]);
+const TEST_DIRECTORY_NAMES = new Set(["tests", "__tests__"]);
+const TEST_FILE_NAME_RE = /\.(test|spec)\./i;
 
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -191,6 +199,7 @@ function collectSourceFilesFromDir(
   dir: string,
   excludedPaths: readonly string[],
   seen: Set<string>,
+  excludeTestFiles: boolean,
 ): void {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     throw new Error(`Source directory does not exist (or is not a directory): ${dir}`);
@@ -199,9 +208,11 @@ function collectSourceFilesFromDir(
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (IGNORED_DIRECTORY_NAMES.has(entry.name)) continue;
+      if (excludeTestFiles && TEST_DIRECTORY_NAMES.has(entry.name)) continue;
       if (excludedPaths.some((ex) => isSubPath(fullPath, ex))) continue;
-      collectSourceFilesFromDir(fullPath, excludedPaths, seen);
+      collectSourceFilesFromDir(fullPath, excludedPaths, seen, excludeTestFiles);
     } else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith(".d.ts")) {
+      if (excludeTestFiles && TEST_FILE_NAME_RE.test(entry.name)) continue;
       if (excludedPaths.some((ex) => isSubPath(fullPath, ex))) continue;
       seen.add(path.resolve(fullPath));
     }
@@ -211,10 +222,12 @@ function collectSourceFilesFromDir(
 function collectSourceFiles(
   srcDirs: readonly string[],
   excludedPaths: readonly string[],
+  options: { excludeTestFiles?: boolean } = {},
 ): string[] {
   const seen = new Set<string>();
+  const excludeTestFiles = options.excludeTestFiles ?? false;
   for (const dir of srcDirs) {
-    collectSourceFilesFromDir(dir, excludedPaths, seen);
+    collectSourceFilesFromDir(dir, excludedPaths, seen, excludeTestFiles);
   }
   return [...seen].sort(compareStrings);
 }
@@ -274,6 +287,33 @@ export function findForbiddenI18nUsages(options: {
     };
     visit(sf);
   }
+  return violations;
+}
+
+/**
+ * テストおよび自動生成物を除いたソースファイルから、画面に出る文言の直書き違反を検出する。
+ */
+export function findHardcodedUiText(options: {
+  srcDirs: readonly string[];
+  baseDir?: string;
+  excludedPaths?: readonly string[];
+  rules: NormalizedHardcodedTextRules;
+}): HardcodedTextViolation[] {
+  const files = collectSourceFiles(options.srcDirs, options.excludedPaths ?? [], {
+    excludeTestFiles: true,
+  });
+  const displayRoot = options.baseDir ?? options.srcDirs[0] ?? process.cwd();
+  const violations: HardcodedTextViolation[] = [];
+
+  for (const file of files) {
+    const sf = parseSourceFile(file);
+    const relPath = path.relative(displayRoot, file).replace(/\\/g, "/");
+    violations.push(...collectHardcodedTextViolationsFromSourceFile(sf, relPath, options.rules));
+  }
+
+  violations.sort(
+    (a, b) => compareStrings(a.file, b.file) || a.line - b.line || a.column - b.column,
+  );
   return violations;
 }
 
@@ -418,6 +458,23 @@ export function verifyTranslations(
       throw new Error(
         `Forbidden direct react-intl message API usage outside i18nDir (use t() instead): ${forbidden.join(", ")}`,
       );
+    }
+  }
+
+  if (config.hardcodedText?.enabled) {
+    const hardcodedViolations = findHardcodedUiText({
+      srcDirs: config.srcDirs,
+      baseDir: config.baseDir,
+      excludedPaths: excludedFromLiterals,
+      rules: config.hardcodedText,
+    });
+    if (hardcodedViolations.length > 0) {
+      const localesDirDisplay =
+        (path.relative(config.baseDir, config.localesDir) || config.localesDir).replace(
+          /\\/g,
+          "/",
+        );
+      throw new Error(formatHardcodedTextError(hardcodedViolations, localesDirDisplay));
     }
   }
 
