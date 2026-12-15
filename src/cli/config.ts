@@ -36,6 +36,7 @@ const KNOWN_KEY_NAMING_RULE_KEYS = new Set<string>([
   "maxDepth",
   "exemptScopes",
   "itemRoles",
+  "itemRoleDescriptions",
 ]);
 
 export interface NormalizedKeyNamingRules {
@@ -44,6 +45,7 @@ export interface NormalizedKeyNamingRules {
   maxDepth: number;
   exemptScopes: ReadonlySet<string>;
   itemRoles: readonly string[];
+  itemRoleDescriptions: Readonly<Record<string, string>>;
 }
 
 export interface ResolvedI18nConfig {
@@ -133,6 +135,7 @@ function normalizeKeyNamingRules(raw: unknown): NormalizedKeyNamingRules | null 
       maxDepth: DEFAULT_KEY_NAMING_RULES.maxDepth,
       exemptScopes,
       itemRoles: [...DEFAULT_KEY_NAMING_RULES.itemRoles],
+      itemRoleDescriptions: { ...(DEFAULT_KEY_NAMING_RULES.itemRoleDescriptions ?? {}) },
     };
   }
   if (raw === null) {
@@ -191,12 +194,40 @@ function normalizeKeyNamingRules(raw: unknown): NormalizedKeyNamingRules | null 
     );
   }
   const itemRoles = parseUniqueStringArray(rules.itemRoles, "keyNamingRules.itemRoles");
+  let itemRoleDescriptions: Record<string, string> = {};
+  if (rules.itemRoleDescriptions !== undefined) {
+    if (!isPlainObject(rules.itemRoleDescriptions)) {
+      throw new Error(
+        'Invalid i18n config: "keyNamingRules.itemRoleDescriptions" must be a plain object',
+      );
+    }
+    const itemRoleSet = new Set(itemRoles);
+    const unknownDescRoles = Object.keys(rules.itemRoleDescriptions).filter(
+      (role) => !itemRoleSet.has(role),
+    );
+    if (unknownDescRoles.length > 0) {
+      throw new Error(
+        `Invalid i18n config: "keyNamingRules.itemRoleDescriptions" has unknown role(s): ${unknownDescRoles.join(", ")}`,
+      );
+    }
+    const normalizedDescriptions: Record<string, string> = {};
+    for (const [role, desc] of Object.entries(rules.itemRoleDescriptions)) {
+      if (typeof desc !== "string" || desc.trim() === "") {
+        throw new Error(
+          `Invalid i18n config: "keyNamingRules.itemRoleDescriptions.${role}" must be a non-empty string`,
+        );
+      }
+      normalizedDescriptions[role] = desc;
+    }
+    itemRoleDescriptions = normalizedDescriptions;
+  }
   return {
     segmentPattern: rules.segmentPattern,
     minDepth: rules.minDepth,
     maxDepth: rules.maxDepth,
     exemptScopes,
     itemRoles,
+    itemRoleDescriptions,
   };
 }
 

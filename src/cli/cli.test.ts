@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { parseCliArgs } from "./cliArgs.js";
 import { loadI18nConfig, resolveI18nConfig, type ResolvedI18nConfig } from "./config.js";
 import { generateMessageArgsFile, generateMessageArgsSource, runGenerateTypes } from "./generate-types.js";
+import type { NuageI18nConfig } from "../intl/configTypes.js";
+import { DEFAULT_KEY_NAMING_RULES } from "../intl/naming.js";
 import { verifyTranslations } from "./verify.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -159,6 +161,47 @@ describe("設定読み込みと検証 (resolveI18nConfig / loadI18nConfig)", () 
         base,
       ),
     ).toThrow(/"keyNamingRules\.exemptScopes" entries must be non-empty strings/);
+    const validWithDescriptions = resolveI18nConfig(
+      {
+        ...validRawConfig,
+        keyNamingRules: {
+          ...baseRules,
+          itemRoleDescriptions: { title: "Screen heading" },
+        },
+      },
+      base,
+    );
+    expect(validWithDescriptions.keyNamingRules?.itemRoleDescriptions).toEqual({
+      title: "Screen heading",
+    });
+
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, itemRoleDescriptions: "bad" } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.itemRoleDescriptions" must be a plain object/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, itemRoleDescriptions: { title: " " } } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.itemRoleDescriptions\.title" must be a non-empty string/);
+    expect(() =>
+      resolveI18nConfig(
+        {
+          ...validRawConfig,
+          keyNamingRules: {
+            ...baseRules,
+            itemRoles: ["heading"],
+            itemRoleDescriptions: { heding: "Section heading" },
+          },
+        },
+        base,
+      ),
+    ).toThrow(
+      /Invalid i18n config: "keyNamingRules\.itemRoleDescriptions" has unknown role\(s\): heding/,
+    );
     expect(() =>
       resolveI18nConfig(
         { ...validRawConfig, keyNamingRules: { ...baseRules, itemRoles: [] } },
@@ -333,7 +376,7 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
     en?: Record<string, string>;
     codeFiles: Record<string, string>;
     supportedLocales?: string[];
-    keyNamingRules?: ResolvedI18nConfig["keyNamingRules"];
+    keyNamingRules?: NuageI18nConfig["keyNamingRules"];
     checkForbiddenApis?: boolean;
     generateTypes?: boolean;
   }): ResolvedI18nConfig {
@@ -427,7 +470,7 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
     const diffVarEn = { ...baseEn, "channel.timeline.dm.introText": "DM history." };
     const cfgDiff = setupProject({ ja: baseJa, en: diffVarEn, codeFiles: baseCode });
     expect(() => verifyTranslations(cfgDiff)).toThrow(
-      /structurally different from ja: channel\.timeline\.dm\.introText/,
+      /structurally different from ja: channel\.timeline\.dm\.introText[\s\S]*Hint:/,
     );
   });
 
@@ -462,7 +505,7 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
       },
     });
     expect(() => verifyTranslations(cfgUnused)).toThrow(
-      /Unused keys in ja\.json \(not found in code\): common\.unused/,
+      /Unused keys in ja\.json \(not found in code\): common\.unused[\s\S]*satisfies Record<\.\.\., MessageId>/,
     );
 
     const unsortedJa = {
@@ -476,8 +519,9 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
     );
   });
 
-  test("キー命名規則違反と免除スコープを正しく判定する", () => {
+  test("キー命名規則違反ごとに理由・複数違反・語彙説明・免除スコープを出し、独自ルールでも動作する", () => {
     const invalidKeys: Record<string, string> = {
+      "Bad_Scope.a.b.c.name": "複数違反",
       common: "1階層",
       "common.a.b.c.d": "5階層",
       "common.snake_case": "スネーク",
@@ -493,6 +537,7 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
       "common.customThing": "共通",
       "error.custom.code": "エラー",
       "locale.name.fr": "フランス語",
+      "settings.sendTestLabel": "接尾辞形式は有効",
       "ui.customAction": "操作",
     });
     const used = new Set(Object.keys(jaInvalid));
@@ -508,9 +553,109 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
     } catch (err) {
       thrown = err instanceof Error ? err.message : String(err);
     }
-    expect(thrown).toMatch(/\[ja\.json\] Invalid i18n key name\(s\):/);
-    const reported = thrown.replace(/^.*Invalid i18n key name\(s\):\s*/, "").split(", ");
-    expect(reported.sort()).toEqual(Object.keys(invalidKeys).sort());
+
+    expect(thrown).toMatch(/^\[ja\.json\] Invalid i18n key name\(s\):/);
+
+    const keyLines = thrown
+      .split("\n")
+      .filter((line) => line.startsWith('  - "'));
+    const reportedKeys = keyLines.map((line) => line.match(/^  - "([^"]+)":/)?.[1]);
+    expect(reportedKeys.sort()).toEqual(Object.keys(invalidKeys).sort());
+
+    const lineFor = (key: string): string => {
+      const found = keyLines.find((line) => line.startsWith(`  - "${key}": `));
+      expect(found).toBeDefined();
+      return found!;
+    };
+
+    // 階層数違反
+    expect(lineFor("common")).toContain("depth is 1 (expected 2-4 segments)");
+    expect(lineFor("settings.a.b.c.title")).toContain("depth is 5 (expected 2-4 segments)");
+
+    // 階層の形（segmentPattern）違反
+    expect(lineFor("common.snake_case")).toContain(
+      'segment "snake_case" does not match /^[a-z][a-zA-Z0-9]*$/',
+    );
+    expect(lineFor("settings.Upper.title")).toContain(
+      'segment "Upper" does not match /^[a-z][a-zA-Z0-9]*$/',
+    );
+
+    // 末尾の項目語彙違反（接尾辞例を含む）
+    expect(lineFor("settings.account.name")).toContain('last segment "name"');
+    expect(lineFor("settings.account.name")).toContain("sendTestLabel");
+    expect(lineFor("settings.context")).toContain('last segment "context"');
+
+    // 1 つのキーに対する複数違反がすべて出る
+    const multiLine = lineFor("Bad_Scope.a.b.c.name");
+    expect(multiLine).toContain("depth is 5 (expected 2-4 segments)");
+    expect(multiLine).toContain('segment "Bad_Scope" does not match /^[a-z][a-zA-Z0-9]*$/');
+    expect(multiLine).toContain('last segment "name"');
+
+    // 一度だけ語彙の説明と免除スコープが出る
+    expect(thrown.match(/Allowed item roles:/g)).toHaveLength(1);
+    for (const role of DEFAULT_KEY_NAMING_RULES.itemRoles) {
+      const desc = DEFAULT_KEY_NAMING_RULES.itemRoleDescriptions?.[role];
+      expect(desc).toBeTruthy();
+      expect(thrown).toContain(`  - ${role}: ${desc}`);
+    }
+    expect(thrown).toContain(
+      "Exempt scopes (last segment role check skipped): common, error, locale, ui",
+    );
+
+    // 独自 keyNamingRules（v0.2.0 互換・説明あり/なし混在）でも動作する
+    const customJa = sortRecord({
+      "a.b.c": "3階層",
+      "alerts.badRole": "エラー",
+    });
+    const customCfg = setupProject({
+      ja: customJa,
+      en: customJa,
+      codeFiles: { "src/App.tsx": "export const keys = ['a.b.c', 'alerts.badRole'];\n" },
+      keyNamingRules: {
+        segmentPattern: /^[a-z][a-zA-Z0-9]*$/,
+        minDepth: 2,
+        maxDepth: 2,
+        exemptScopes: [],
+        itemRoles: ["heading", "customBadge"],
+        itemRoleDescriptions: { heading: "Section heading" },
+      },
+    });
+    let customThrown = "";
+    try {
+      verifyTranslations(customCfg);
+    } catch (err) {
+      customThrown = err instanceof Error ? err.message : String(err);
+    }
+    expect(customThrown).toContain("depth is 3 (expected 2 segments)");
+    expect(customThrown).toContain('last segment "badRole"');
+    expect(customThrown).toContain("sendTestHeading");
+    expect(customThrown).toContain("  - heading: Section heading");
+    expect(customThrown).toContain("\n  - customBadge\n");
+    expect(customThrown).not.toContain("customBadge:");
+    expect(customThrown).toContain("Exempt scopes (last segment role check skipped): (none)");
+
+    // v0.2.0 形式（itemRoleDescriptions 省略）でもそのまま動く
+    const legacyJa = { "alerts.badRole": "エラー" };
+    const legacyCfg = setupProject({
+      ja: legacyJa,
+      en: legacyJa,
+      codeFiles: { "src/App.tsx": "export const k = 'alerts.badRole';\n" },
+      keyNamingRules: {
+        segmentPattern: /^[a-z][a-zA-Z0-9]*$/,
+        minDepth: 2,
+        maxDepth: 3,
+        exemptScopes: ["common"],
+        itemRoles: ["title"],
+      },
+    });
+    let legacyThrown = "";
+    try {
+      verifyTranslations(legacyCfg);
+    } catch (err) {
+      legacyThrown = err instanceof Error ? err.message : String(err);
+    }
+    expect(legacyThrown).toContain("  - title\n");
+    expect(legacyThrown).toContain("Exempt scopes (last segment role check skipped): common");
   });
 
   test("生成型ファイルの欠落・陳腐化と、i18nDir 外での禁止 API 利用を検出する", () => {

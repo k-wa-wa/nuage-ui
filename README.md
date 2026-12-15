@@ -12,7 +12,7 @@ Nuage UI 設計標準（[nuage-workspace/docs/ui/nuage-design.md](https://github
 GitHub Release で配布する `.tgz`、またはパッケージレジストリから導入する。
 
 ```sh
-npm install https://github.com/k-wa-wa/nuage-ui/releases/download/v0.2.0/nuage-ui-0.2.0.tgz
+npm install https://github.com/k-wa-wa/nuage-ui/releases/download/v0.2.1/nuage-ui-0.2.1.tgz
 ```
 
 アプリ側でピア依存を導入する。
@@ -232,12 +232,7 @@ t(EMPTY_MESSAGE_IDS[filter])
 
 ### キー命名規則（`DEFAULT_KEY_NAMING_RULES`）
 
-`keyNamingRules` 省略時に適用される既定規則は次のとおりである。
-
-- 各階層は lowerCamel（`/^[a-z][a-zA-Z0-9]*$/`）、深さは 2〜4 階層（`<スコープ>.<区画>.<状態>.<項目>`）。
-- 末尾階層は次の役割語彙のいずれかで終える（`<対象><役割>` の接尾辞も可）: `title`, `subtitle`, `label`, `ariaLabel`, `placeholder`, `description`, `note`, `empty`, `toast`, `alt`, `text`。
-- 先頭スコープが `common`・`error`・`ui`・`locale` のキーは末尾の役割語彙検査を免除する（2〜4 階層と lowerCamel は必須）。
-- 単一アプリ等で独自キー形式を使う場合は設定で `keyNamingRules: null` を指定する。
+`keyNamingRules` 省略時に適用される既定規則は `nuage-i18n-verify` が検査し、違反時に理由と利用可能な語彙・免除スコープを出力する（独自キー形式を使う場合は設定で `keyNamingRules: null` を指定する）。
 
 ## エクスポート一覧
 

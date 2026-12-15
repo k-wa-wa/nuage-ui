@@ -54,29 +54,69 @@ function hasValidRoleSuffix(segment: string, itemRoles: readonly string[]): bool
   });
 }
 
+function formatRoleExample(itemRoles: readonly string[]): string {
+  const role = itemRoles.includes("label") ? "label" : itemRoles[0];
+  return `sendTest${role[0].toUpperCase()}${role.slice(1)}`;
+}
+
 function validateKeyNames(
   label: string,
   catalog: Record<string, string>,
   keyNamingRules: NormalizedKeyNamingRules | null,
 ): void {
   if (!keyNamingRules) return;
-  const { segmentPattern, minDepth, maxDepth, exemptScopes, itemRoles } = keyNamingRules;
-  const invalid: string[] = [];
+  const {
+    segmentPattern,
+    minDepth,
+    maxDepth,
+    exemptScopes,
+    itemRoles,
+    itemRoleDescriptions,
+  } = keyNamingRules;
+  const expectedDepthRange = minDepth === maxDepth ? `${minDepth}` : `${minDepth}-${maxDepth}`;
+  const exampleCompound = formatRoleExample(itemRoles);
+  const violations: string[] = [];
 
   for (const id of Object.keys(catalog)) {
     const segments = id.split(".");
-    const validDepth = segments.length >= minDepth && segments.length <= maxDepth;
-    const validCamel = segments.every((seg) => segmentPattern.test(seg));
-    const validRole =
-      exemptScopes.has(segments[0]) ||
-      hasValidRoleSuffix(segments[segments.length - 1], itemRoles);
-    if (!validDepth || !validCamel || !validRole) {
-      invalid.push(id);
+    const reasons: string[] = [];
+
+    if (segments.length < minDepth || segments.length > maxDepth) {
+      reasons.push(`depth is ${segments.length} (expected ${expectedDepthRange} segments)`);
+    }
+
+    const invalidSegments = [...new Set(segments.filter((seg) => !segmentPattern.test(seg)))];
+    if (invalidSegments.length > 0) {
+      const noun = invalidSegments.length === 1 ? "segment" : "segments";
+      const verb = invalidSegments.length === 1 ? "does" : "do";
+      const formatted = invalidSegments.map((seg) => `"${seg}"`).join(", ");
+      reasons.push(`${noun} ${formatted} ${verb} not match ${segmentPattern.toString()}`);
+    }
+
+    const firstSegment = segments[0];
+    const lastSegment = segments[segments.length - 1];
+    if (!exemptScopes.has(firstSegment) && !hasValidRoleSuffix(lastSegment, itemRoles)) {
+      reasons.push(
+        `last segment "${lastSegment}" must be an allowed item role or end with a capitalized role suffix (e.g. "${exampleCompound}"; see Allowed item roles below)`,
+      );
+    }
+
+    if (reasons.length > 0) {
+      violations.push(`  - "${id}": ${reasons.join("; ")}`);
     }
   }
 
-  if (invalid.length > 0) {
-    throw new Error(`[${label}] Invalid i18n key name(s): ${invalid.join(", ")}`);
+  if (violations.length > 0) {
+    const roleLines = itemRoles.map((role) => {
+      const desc = itemRoleDescriptions[role];
+      return desc ? `  - ${role}: ${desc}` : `  - ${role}`;
+    });
+    const exemptList = [...exemptScopes].sort(compareStrings);
+    const exemptText = exemptList.length > 0 ? exemptList.join(", ") : "(none)";
+
+    throw new Error(
+      `[${label}] Invalid i18n key name(s):\n${violations.join("\n")}\n\nAllowed item roles:\n${roleLines.join("\n")}\nExempt scopes (last segment role check skipped): ${exemptText}`,
+    );
   }
 }
 
@@ -136,7 +176,7 @@ function validateLocaleConsistency(options: {
 
     if (structuralErrors.length > 0) {
       throw new Error(
-        `[${entry.label}] Translation keys for locale ${entry.locale} are structurally different from ${sourceLocale}: ${structuralErrors.join("; ")}`,
+        `[${entry.label}] Translation keys for locale ${entry.locale} are structurally different from ${sourceLocale}: ${structuralErrors.join("; ")}\nHint: Ensure placeholder names and ICU argument types (plural/select/number/date/time) match ${sourceLocale}.json.`,
       );
     }
   }
@@ -338,7 +378,7 @@ export function verifyTranslations(
     .sort(compareStrings);
   if (unusedKeys.length > 0) {
     throw new Error(
-      `Unused keys in ${sourceEntry.label} (not found in code): ${unusedKeys.join(", ")}`,
+      `Unused keys in ${sourceEntry.label} (not found in code): ${unusedKeys.join(", ")}\nHint: Remove unused keys from catalogs, or map dynamic values to full key literals via "satisfies Record<..., MessageId>" instead of template interpolation.`,
     );
   }
 
