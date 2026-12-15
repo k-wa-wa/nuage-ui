@@ -21,7 +21,8 @@ import {
 
 const IGNORED_DIRECTORY_NAMES = new Set(["node_modules", ".git", ".next", "dist"]);
 const TEST_DIRECTORY_NAMES = new Set(["tests", "__tests__"]);
-const TEST_FILE_NAME_RE = /\.(test|spec)\./i;
+// stories は本番の画面文言ではないため、テストと同様に直書き文言検査から除外する
+const NON_PRODUCTION_FILE_NAME_RE = /\.(test|spec|stories)\./i;
 
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -212,7 +213,7 @@ function collectSourceFilesFromDir(
       if (excludedPaths.some((ex) => isSubPath(fullPath, ex))) continue;
       collectSourceFilesFromDir(fullPath, excludedPaths, seen, excludeTestFiles);
     } else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith(".d.ts")) {
-      if (excludeTestFiles && TEST_FILE_NAME_RE.test(entry.name)) continue;
+      if (excludeTestFiles && NON_PRODUCTION_FILE_NAME_RE.test(entry.name)) continue;
       if (excludedPaths.some((ex) => isSubPath(fullPath, ex))) continue;
       seen.add(path.resolve(fullPath));
     }
@@ -291,7 +292,7 @@ export function findForbiddenI18nUsages(options: {
 }
 
 /**
- * テストおよび自動生成物を除いたソースファイルから、画面に出る文言の直書き違反を検出する。
+ * テスト・stories および自動生成物を除いたソースファイルから、画面に出る文言の直書き違反を検出する。
  */
 export function findHardcodedUiText(options: {
   srcDirs: readonly string[];
