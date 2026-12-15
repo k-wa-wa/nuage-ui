@@ -1,12 +1,16 @@
 // @vitest-environment node
 import { afterEach, describe, expect, test } from "vitest";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseCliArgs } from "./cliArgs.js";
 import { loadI18nConfig, resolveI18nConfig, type ResolvedI18nConfig } from "./config.js";
 import { generateMessageArgsFile, generateMessageArgsSource, runGenerateTypes } from "./generate-types.js";
 import { verifyTranslations } from "./verify.js";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const tempDirs: string[] = [];
 
@@ -81,6 +85,86 @@ describe("設定読み込みと検証 (resolveI18nConfig / loadI18nConfig)", () 
     expect(() => resolveI18nConfig({ ...validRawConfig, i18nDir: undefined }, base)).toThrow(
       /"i18nDir"/,
     );
+
+    // 未知キー（打ち間違い）は黙って無視せずエラーにする
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, keyNamingRule: null }, base),
+    ).toThrow(/unknown config key\(s\): keyNamingRule/);
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, checkForbiddenAPIs: false, excludeDir: ["tmp"] }, base),
+    ).toThrow(/unknown config key\(s\): checkForbiddenAPIs, excludeDir/);
+  });
+
+  test("独自の keyNamingRules の全バリデーション分岐と正常な配列指定を検証する", () => {
+    const base = "/tmp/app";
+    const baseRules = {
+      segmentPattern: /^[a-z][a-zA-Z0-9]*$/,
+      minDepth: 2,
+      maxDepth: 4,
+      exemptScopes: ["common", "error"],
+      itemRoles: ["title", "label"],
+    };
+
+    const validResolved = resolveI18nConfig(
+      { ...validRawConfig, keyNamingRules: baseRules },
+      base,
+    );
+    expect(validResolved.keyNamingRules?.exemptScopes).toEqual(new Set(["common", "error"]));
+
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, keyNamingRules: "invalid" }, base),
+    ).toThrow(/"keyNamingRules" must be an object, null, or undefined/);
+    expect(() =>
+      resolveI18nConfig({ ...validRawConfig, keyNamingRules: { ...baseRules, extra: true } }, base),
+    ).toThrow(/unknown keyNamingRules key\(s\): extra/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, segmentPattern: "^[a-z]+$" } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.segmentPattern" must be a RegExp/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, minDepth: 0 } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.minDepth" must be a positive integer/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, minDepth: 1.5 } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.minDepth" must be a positive integer/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, minDepth: 3, maxDepth: 2 } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.maxDepth" must be an integer >= minDepth/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, exemptScopes: "common" } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.exemptScopes" must be a Set<string> or string\[\]/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, exemptScopes: new Set([""]) } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.exemptScopes" entries must be non-empty strings/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, exemptScopes: [123] } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.exemptScopes" entries must be non-empty strings/);
+    expect(() =>
+      resolveI18nConfig(
+        { ...validRawConfig, keyNamingRules: { ...baseRules, itemRoles: [] } },
+        base,
+      ),
+    ).toThrow(/"keyNamingRules\.itemRoles" must be a non-empty string\[\]/);
   });
 
   test("配列 srcDir・checkForbiddenApis: false・keyNamingRules: null をサポートする", () => {
@@ -108,13 +192,14 @@ describe("設定読み込みと検証 (resolveI18nConfig / loadI18nConfig)", () 
     expect(resolved.keyNamingRules).toBeNull();
   });
 
-  test("nuage-i18n.config.mjs の既定検出と --config 指定による読み込みが動作する", async () => {
+  test("nuage-i18n.config.mjs の既定検出・--config 指定・存在しないディレクトリ拒否が動作する", async () => {
     const dir = createTempDir();
     await expect(loadI18nConfig({ cwd: dir })).rejects.toThrow(/Missing i18n config file/);
     await expect(
       loadI18nConfig({ cwd: dir, configPath: "nonexistent.mjs" }),
     ).rejects.toThrow(/Config file not found/);
 
+    fs.mkdirSync(path.join(dir, "src/i18n/locales"), { recursive: true });
     const configFile = path.join(dir, "nuage-i18n.config.mjs");
     fs.writeFileSync(
       configFile,
@@ -128,7 +213,7 @@ describe("設定読み込みと検証 (resolveI18nConfig / loadI18nConfig)", () 
     expect(loaded.config.sourceCatalogFile).toBe(path.join(dir, "src/i18n/locales/ja.json"));
 
     const altDir = path.join(dir, "nested");
-    fs.mkdirSync(altDir, { recursive: true });
+    fs.mkdirSync(path.join(altDir, "src/i18n/locales"), { recursive: true });
     const altConfig = path.join(altDir, "custom.config.mjs");
     fs.writeFileSync(
       altConfig,
@@ -138,6 +223,29 @@ describe("設定読み込みと検証 (resolveI18nConfig / loadI18nConfig)", () 
     const loadedAlt = await loadI18nConfig({ cwd: dir, configPath: "nested/custom.config.mjs" });
     expect(loadedAlt.config.baseDir).toBe(altDir);
     expect(loadedAlt.config.supportedLocales).toEqual(["ja"]);
+
+    // 存在しない srcDir / ファイル指定の i18nDir は設定解決時にエラーになる
+    const badSrcConfig = path.join(dir, "bad-src.config.mjs");
+    fs.writeFileSync(
+      badSrcConfig,
+      `export default ${JSON.stringify({ ...validRawConfig, srcDir: ["src", "scr"] }, null, 2)};\n`,
+      "utf8",
+    );
+    await expect(
+      loadI18nConfig({ cwd: dir, configPath: "bad-src.config.mjs" }),
+    ).rejects.toThrow(/"srcDir" directory does not exist/);
+
+    const fileAsDir = path.join(dir, "not-a-dir.txt");
+    fs.writeFileSync(fileAsDir, "x", "utf8");
+    const badFileConfig = path.join(dir, "bad-file.config.mjs");
+    fs.writeFileSync(
+      badFileConfig,
+      `export default ${JSON.stringify({ ...validRawConfig, i18nDir: "not-a-dir.txt" }, null, 2)};\n`,
+      "utf8",
+    );
+    await expect(
+      loadI18nConfig({ cwd: dir, configPath: "bad-file.config.mjs" }),
+    ).rejects.toThrow(/"i18nDir" path is not a directory/);
   });
 });
 
@@ -154,6 +262,9 @@ describe("ICU 引数型生成 (generate-types)", () => {
         "common.stringWithNumber": "{x} {x, number}",
         "common.stringWithDate": "{x} {x, date}",
         "common.selectWithOther": "{kind, select, alert{警告} dm{DM} other{その他}}",
+        "common.selectMergedUnion":
+          "{kind, select, alert{警告} dm{DM} other{他}} {kind, select, dm{DM} system{システム} other{他}}",
+        "common.selectWithPlain": "{kind} {kind, select, alert{警告} other{他}}",
       },
     });
 
@@ -167,6 +278,10 @@ describe("ICU 引数型生成 (generate-types)", () => {
     expect(source).toContain("'common.stringWithNumber': { x: number }");
     expect(source).toContain("'common.stringWithDate': { x: Date | number }");
     expect(source).toContain("'common.selectWithOther': { kind: 'alert' | 'dm' | string }");
+    expect(source).toContain(
+      "'common.selectMergedUnion': { kind: 'alert' | 'dm' | 'system' | string }",
+    );
+    expect(source).toContain("'common.selectWithPlain': { kind: 'alert' | string }");
 
     // 辞書順で出力される
     expect(source.indexOf("'common.count'")).toBeLessThan(source.indexOf("'common.none'"));
@@ -439,5 +554,181 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
     expect(() => verifyTranslations(cfgForbidden)).toThrow(
       /Forbidden direct react-intl message API usage outside i18nDir[\s\S]*BadPage\.tsx.*defineMessages/,
     );
+  });
+
+  test("excludeDirs・配列 i18nDir・存在しない srcDir/i18nDir の検証が動作する", () => {
+    const dir = createTempDir();
+    const localesDir = path.join(dir, "src/i18n/locales");
+    fs.mkdirSync(localesDir, { recursive: true });
+    fs.mkdirSync(path.join(dir, "src/i18n"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src/shared/i18n"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src/stories"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src/pages"), { recursive: true });
+
+    const ja = sortRecord({ "alerts.title": "アラート", "common.storyOnly": "ストーリー" });
+    const en = sortRecord({ "alerts.title": "Alerts", "common.storyOnly": "Story" });
+    fs.writeFileSync(path.join(localesDir, "ja.json"), JSON.stringify(ja), "utf8");
+    fs.writeFileSync(path.join(localesDir, "en.json"), JSON.stringify(en), "utf8");
+
+    // i18nDir を配列指定し、両方のディレクトリで直接 API 呼び出しを許可する
+    fs.writeFileSync(
+      path.join(dir, "src/i18n/t.ts"),
+      "export const a = (intl: any) => intl.formatMessage({ id: 'alerts.title' });\n",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/shared/i18n/helper.ts"),
+      "export const b = (intl: any) => intl.formatMessage({ id: 'alerts.title' });\n",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/pages/Home.tsx"),
+      "export const keys = ['alerts.title'];\n",
+      "utf8",
+    );
+    // excludeDirs 配下のファイルにだけ存在するキーは未使用扱いとなり、禁止 API も走査から外れる
+    fs.writeFileSync(
+      path.join(dir, "src/stories/Alert.stories.tsx"),
+      "import { defineMessages } from 'react-intl';\nexport const s = ['common.storyOnly', defineMessages({})];\n",
+      "utf8",
+    );
+
+    const cfgWithExclude = resolveI18nConfig(
+      {
+        localesDir: "src/i18n/locales",
+        supportedLocales: ["ja", "en"],
+        sourceLocale: "ja",
+        generatedTypesFile: "src/i18n/generated/messageArgs.ts",
+        srcDir: "src",
+        i18nDir: ["src/i18n", "src/shared/i18n"],
+        excludeDirs: ["src/stories"],
+      },
+      dir,
+    );
+    runGenerateTypes(cfgWithExclude);
+
+    expect(() => verifyTranslations(cfgWithExclude)).toThrow(
+      /Unused keys in ja\.json \(not found in code\): common\.storyOnly/,
+    );
+
+    // common.storyOnly をアプリコード側でも参照すれば、配列 i18nDir + excludeDirs で通る
+    fs.writeFileSync(
+      path.join(dir, "src/pages/Home.tsx"),
+      "export const keys = ['alerts.title', 'common.storyOnly'];\n",
+      "utf8",
+    );
+    expect(verifyTranslations(cfgWithExclude)).toEqual({ count: 2, catalogs: 2 });
+
+    // 存在しない srcDir を含む配列は黙って飛ばさずエラーにする
+    const cfgMissingSrc = resolveI18nConfig(
+      {
+        localesDir: "src/i18n/locales",
+        supportedLocales: ["ja", "en"],
+        sourceLocale: "ja",
+        generatedTypesFile: "src/i18n/generated/messageArgs.ts",
+        srcDir: ["src", "scr"],
+        i18nDir: ["src/i18n"],
+      },
+      dir,
+    );
+    expect(() => verifyTranslations(cfgMissingSrc)).toThrow(
+      /"srcDir" directory does not exist/,
+    );
+  });
+});
+
+describe("ビルド済み CLI bin の通し実行 (shebang / naming.js 解決 / exitCode)", () => {
+  test("nuage-i18n-types と nuage-i18n-verify を実行可能ファイルとして起動できる", () => {
+    const workDir = createTempDir("nuage-cli-e2e-");
+    const outDir = path.join(workDir, "dist");
+    const tscBin = path.join(
+      REPO_ROOT,
+      "node_modules",
+      ".bin",
+      process.platform === "win32" ? "tsc.cmd" : "tsc",
+    );
+
+    execFileSync(
+      tscBin,
+      ["-p", path.join(REPO_ROOT, "tsconfig.cli.build.json"), "--outDir", outDir],
+      { cwd: REPO_ROOT, stdio: "pipe" },
+    );
+
+    fs.writeFileSync(path.join(workDir, "package.json"), '{"type":"module"}\n', "utf8");
+    fs.symlinkSync(path.join(REPO_ROOT, "node_modules"), path.join(workDir, "node_modules"), "dir");
+
+    const typesBin = path.join(outDir, "cli/nuage-i18n-types.js");
+    const verifyBin = path.join(outDir, "cli/nuage-i18n-verify.js");
+    fs.chmodSync(typesBin, 0o755);
+    fs.chmodSync(verifyBin, 0o755);
+
+    const appDir = path.join(workDir, "app");
+    fs.mkdirSync(path.join(appDir, "src/i18n/locales"), { recursive: true });
+    fs.mkdirSync(path.join(appDir, "src/pages"), { recursive: true });
+    fs.writeFileSync(
+      path.join(appDir, "src/i18n/locales/ja.json"),
+      JSON.stringify({ "alerts.title": "アラート" }),
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(appDir, "src/i18n/locales/en.json"),
+      JSON.stringify({ "alerts.title": "Alerts" }),
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(appDir, "src/pages/App.tsx"),
+      "export const id = 'alerts.title';\n",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(appDir, "nuage-i18n.config.mjs"),
+      `export default {
+  localesDir: 'src/i18n/locales',
+  supportedLocales: ['ja', 'en'],
+  sourceLocale: 'ja',
+  generatedTypesFile: 'src/i18n/generated/messageArgs.ts',
+  srcDir: 'src',
+  i18nDir: 'src/i18n',
+};\n`,
+      "utf8",
+    );
+
+    // --help は終了コード 0
+    const helpRes = spawnSync(typesBin, ["--help"], { cwd: appDir, encoding: "utf8" });
+    expect(helpRes.status).toBe(0);
+    expect(helpRes.stdout).toContain("Usage: nuage-i18n-types");
+
+    // 正常実行で型生成し、続けて verify が成功（dist/intl/naming.js も解決される）
+    const typesRes = spawnSync(typesBin, [], { cwd: appDir, encoding: "utf8" });
+    expect(typesRes.status).toBe(0);
+    expect(typesRes.stdout).toContain("Generated src/i18n/generated/messageArgs.ts");
+
+    const verifyRes = spawnSync(verifyBin, ["--config", "nuage-i18n.config.mjs"], {
+      cwd: appDir,
+      encoding: "utf8",
+    });
+    expect(verifyRes.status).toBe(0);
+    expect(verifyRes.stdout).toContain("i18n verified: 1 messages across 2 translation catalog(s).");
+
+    // 打ち間違いキーを含む不正設定では終了コード 1
+    fs.writeFileSync(
+      path.join(appDir, "bad.config.mjs"),
+      `export default {
+  localesDir: 'src/i18n/locales',
+  supportedLocales: ['ja', 'en'],
+  sourceLocale: 'ja',
+  generatedTypesFile: 'src/i18n/generated/messageArgs.ts',
+  srcDir: 'src',
+  i18nDir: 'src/i18n',
+  keyNamingRule: null,
+};\n`,
+      "utf8",
+    );
+    const badRes = spawnSync(verifyBin, ["--config=bad.config.mjs"], {
+      cwd: appDir,
+      encoding: "utf8",
+    });
+    expect(badRes.status).toBe(1);
+    expect(badRes.stderr).toContain("unknown config key(s): keyNamingRule");
   });
 });

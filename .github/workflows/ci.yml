@@ -42,6 +42,10 @@ jobs:
           head -n 1 dist/index.js | grep -q '"use client"'
           head -n 1 dist/intl.js | grep -q '"use client"'
           head -n 1 dist/router.js | grep -q '"use client"'
+          head -n 1 dist/cli/nuage-i18n-types.js | grep -q '^#!/usr/bin/env node'
+          head -n 1 dist/cli/nuage-i18n-verify.js | grep -q '^#!/usr/bin/env node'
+          ./dist/cli/nuage-i18n-types.js --help >/dev/null
+          ./dist/cli/nuage-i18n-verify.js --help >/dev/null
           npm pack --dry-run
 
       - name: Build Storybook

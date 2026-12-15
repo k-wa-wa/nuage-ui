@@ -6,7 +6,11 @@ import {
   type MessageFormatElement,
 } from "@formatjs/icu-messageformat-parser";
 import ts from "typescript";
-import type { NormalizedKeyNamingRules, ResolvedI18nConfig } from "./config.js";
+import {
+  validateConfigDirectories,
+  type NormalizedKeyNamingRules,
+  type ResolvedI18nConfig,
+} from "./config.js";
 import { generateMessageArgsSource } from "./generate-types.js";
 
 const IGNORED_DIRECTORY_NAMES = new Set(["node_modules", ".git", ".next", "dist"]);
@@ -148,7 +152,9 @@ function collectSourceFilesFromDir(
   excludedPaths: readonly string[],
   seen: Set<string>,
 ): void {
-  if (!fs.existsSync(dir)) return;
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error(`Source directory does not exist (or is not a directory): ${dir}`);
+  }
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
@@ -265,9 +271,7 @@ export function verifyTranslations(
     skipGeneratedTypesCheck?: boolean;
   } = {},
 ): { count: number; catalogs: number } {
-  if (!fs.existsSync(config.localesDir)) {
-    throw new Error(`Locales directory does not exist: ${config.localesDir}`);
-  }
+  validateConfigDirectories(config);
 
   const catalogFiles = fs
     .readdirSync(config.localesDir)

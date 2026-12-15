@@ -15,6 +15,29 @@ export const DEFAULT_FORBIDDEN_IDENTIFIERS = [
   "FormattedMessage",
 ] as const;
 
+const KNOWN_CONFIG_KEYS = new Set<string>([
+  "localesDir",
+  "supportedLocales",
+  "sourceLocale",
+  "generatedTypesFile",
+  "srcDir",
+  "i18nDir",
+  "keyNamingRules",
+  "typeName",
+  "headerComment",
+  "checkForbiddenApis",
+  "forbiddenIdentifiers",
+  "excludeDirs",
+]);
+
+const KNOWN_KEY_NAMING_RULE_KEYS = new Set<string>([
+  "segmentPattern",
+  "minDepth",
+  "maxDepth",
+  "exemptScopes",
+  "itemRoles",
+]);
+
 export interface NormalizedKeyNamingRules {
   segmentPattern: RegExp;
   minDepth: number;
@@ -118,6 +141,12 @@ function normalizeKeyNamingRules(raw: unknown): NormalizedKeyNamingRules | null 
   if (!isPlainObject(raw)) {
     throw new Error('Invalid i18n config: "keyNamingRules" must be an object, null, or undefined');
   }
+  const unknownRuleKeys = Object.keys(raw).filter((k) => !KNOWN_KEY_NAMING_RULE_KEYS.has(k));
+  if (unknownRuleKeys.length > 0) {
+    throw new Error(
+      `Invalid i18n config: unknown keyNamingRules key(s): ${unknownRuleKeys.join(", ")}`,
+    );
+  }
   const rules = raw as Partial<KeyNamingRules>;
   if (!(rules.segmentPattern instanceof RegExp)) {
     throw new Error('Invalid i18n config: "keyNamingRules.segmentPattern" must be a RegExp');
@@ -181,6 +210,13 @@ export function resolveI18nConfig(
 ): ResolvedI18nConfig {
   if (!isPlainObject(rawConfig)) {
     throw new Error("Invalid i18n config: config must be a plain object");
+  }
+
+  const unknownConfigKeys = Object.keys(rawConfig).filter((k) => !KNOWN_CONFIG_KEYS.has(k));
+  if (unknownConfigKeys.length > 0) {
+    throw new Error(
+      `Invalid i18n config: unknown config key(s): ${unknownConfigKeys.join(", ")}`,
+    );
   }
 
   const localesDir = path.resolve(baseDir, requireNonEmptyString(rawConfig, "localesDir"));
@@ -254,6 +290,28 @@ export function resolveI18nConfig(
   };
 }
 
+function assertExistingDirectory(dirPath: string, label: string): void {
+  if (!fs.existsSync(dirPath)) {
+    throw new Error(`Invalid i18n config: "${label}" directory does not exist: ${dirPath}`);
+  }
+  if (!fs.statSync(dirPath).isDirectory()) {
+    throw new Error(`Invalid i18n config: "${label}" path is not a directory: ${dirPath}`);
+  }
+}
+
+/**
+ * 設定で指定されたディレクトリ（`localesDir`, `srcDir`, `i18nDir`）が実在するディレクトリであることを検証する。
+ */
+export function validateConfigDirectories(config: ResolvedI18nConfig): void {
+  assertExistingDirectory(config.localesDir, "localesDir");
+  for (const dir of config.srcDirs) {
+    assertExistingDirectory(dir, "srcDir");
+  }
+  for (const dir of config.i18nDirs) {
+    assertExistingDirectory(dir, "i18nDir");
+  }
+}
+
 /**
  * 指定パスまたは作業ディレクトリ直下の設定ファイル（`nuage-i18n.config.mjs` 等）を読み込む。
  */
@@ -292,5 +350,6 @@ export async function loadI18nConfig(options: {
   }
 
   const config = resolveI18nConfig(loaded.default, path.dirname(absConfigPath));
+  validateConfigDirectories(config);
   return { configPath: absConfigPath, config };
 }

@@ -219,7 +219,7 @@ export function useT(): TFunction {
 }
 ```
 
-コンポーネント内では `useT()`、テストや汎用ヘルパー等の React 外では `@formatjs/intl` や `react-intl` の `IntlShape` を渡して `createT(intl)` を呼ぶ。値に応じてキーを切り替える場合は、`satisfies Record<..., MessageId>` の対応表を置いてから `t()` に渡す（動的文字列組み立て ``t(`alerts.${part}`)`` は型エラーまたは未使用キー検査エラーになる）。
+コンポーネント内では `useT()`、Client 境界内の汎用ヘルパーやテスト・Node スクリプト等の React 外では `@formatjs/intl` や `react-intl` の `IntlShape` を渡して `createT(intl)` を呼ぶ。`@nuage/ui/intl` は先頭に `"use client";` を持つため、Next.js App Router の Server Component から `createT`（および `useT`）を直接呼び出すと Client Reference エラーになる（Client Component・テスト・Node 用）。値に応じてキーを切り替える場合は、`satisfies Record<..., MessageId>` の対応表を置いてから `t()` に渡す（動的文字列組み立て ``t(`alerts.${part}`)`` は型エラーまたは未使用キー検査エラーになる）。
 
 ```ts
 const EMPTY_MESSAGE_IDS = {
