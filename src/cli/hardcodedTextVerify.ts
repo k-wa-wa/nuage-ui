@@ -145,6 +145,33 @@ function stripCommentDelimiters(raw: string, kind: ts.CommentKind): string {
   return raw.slice(2, -2).trim();
 }
 
+function getLineRemainderAfter(sourceText: string, pos: number): string {
+  let end = pos;
+  while (end < sourceText.length && sourceText[end] !== "\n" && sourceText[end] !== "\r") {
+    end += 1;
+  }
+  return sourceText.slice(pos, end);
+}
+
+function isStandaloneIgnoreComment(
+  sf: ts.SourceFile,
+  range: ts.CommentRange,
+  startLine: number,
+): boolean {
+  const lineStart = sf.getPositionOfLineAndCharacter(startLine, 0);
+  const beforeComment = sf.text.slice(lineStart, range.pos);
+  const afterComment = getLineRemainderAfter(sf.text, range.end);
+
+  if (/^\s*$/.test(beforeComment) && /^\s*$/.test(afterComment)) {
+    return true;
+  }
+  return (
+    range.kind === ts.SyntaxKind.MultiLineCommentTrivia &&
+    /^\s*\{\s*$/.test(beforeComment) &&
+    /^\s*\}\s*$/.test(afterComment)
+  );
+}
+
 function collectIgnoreDirectives(
   sf: ts.SourceFile,
   displayPath: string,
@@ -164,13 +191,13 @@ function collectIgnoreDirectives(
     const match = IGNORE_DIRECTIVE_RE.exec(body);
     if (!match) return;
 
+    const startLC = sf.getLineAndCharacterOfPosition(range.pos);
     const reason = (match[1] ?? "").trim();
     if (reason === "") {
-      const { line, character } = sf.getLineAndCharacterOfPosition(range.pos);
       directiveViolations.push({
         file: displayPath,
-        line: line + 1,
-        column: character + 1,
+        line: startLC.line + 1,
+        column: startLC.character + 1,
         kind: "ignore-directive",
         text: raw.trim(),
         reason: "ignore comment requires a non-empty reason",
@@ -179,7 +206,13 @@ function collectIgnoreDirectives(
     }
 
     const endLine = sf.getLineAndCharacterOfPosition(range.end).line + 1;
-    ignoredLines.add(endLine);
+    for (let lineNum = startLC.line + 1; lineNum <= endLine; lineNum += 1) {
+      ignoredLines.add(lineNum);
+    }
+    // 行末・同行コード付きのコメントはその行だけを抑止し、コメント単独行のときだけ次行も抑止する。
+    if (isStandaloneIgnoreComment(sf, range, startLC.line)) {
+      ignoredLines.add(endLine + 1);
+    }
   };
 
   // JSX の {/* ... */} はトークン間のトリビアとして付くため getChildren() で全トークンを辿る。
@@ -235,7 +268,7 @@ export function collectHardcodedTextViolationsFromSourceFile(
   ): void => {
     const { line, character } = sf.getLineAndCharacterOfPosition(pos);
     const lineNum = line + 1;
-    if (ignoredLines.has(lineNum) || ignoredLines.has(lineNum - 1)) {
+    if (ignoredLines.has(lineNum)) {
       return;
     }
     violations.push({

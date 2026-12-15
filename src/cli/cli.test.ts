@@ -1048,6 +1048,34 @@ describe("翻訳カタログ検証 (verifyTranslations)", () => {
     expect(thrown).toContain('EmptyIgnore.tsx:3:1 [ignore directive] "// nuage-i18n-ignore"');
     expect(thrown).toContain('EmptyIgnore.tsx:6:6 [ignore directive] "/* nuage-i18n-ignore: */"');
     expect(thrown).toContain('EmptyIgnore.tsx:7:11 [JSX text] "本文"');
+
+    // 行末の ignore コメントはその行だけを抑止し、次の行の違反は見逃さない
+    const cfgTrailingIgnore = setupProject({
+      ja: baseJa,
+      en: baseEn,
+      codeFiles: {
+        ...baseCode,
+        "src/pages/TrailingIgnore.tsx": [
+          "export const a = { label: 'A' }; // nuage-i18n-ignore: 行末のみ",
+          "export const b = { label: 'B' };",
+          "export const View = () => (",
+          "  <div>",
+          "    <b>A</b> {/* nuage-i18n-ignore: 行末JSXのみ */}",
+          "    <i>B</i>",
+          "  </div>",
+          ");",
+        ].join("\n"),
+      },
+    });
+    let trailingThrown = "";
+    try {
+      verifyTranslations(cfgTrailingIgnore);
+    } catch (err) {
+      trailingThrown = err instanceof Error ? err.message : String(err);
+    }
+    expect(trailingThrown).toContain('TrailingIgnore.tsx:2:27 [object property "label"] "B"');
+    expect(trailingThrown).toContain('TrailingIgnore.tsx:6:8 [JSX text] "B"');
+    expect(trailingThrown).not.toContain('"A"');
   });
 
   test("テスト・生成物・excludeDirs を除外し、設定で対象一覧や有効/無効を変えられる", () => {
