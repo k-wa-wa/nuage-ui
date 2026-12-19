@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import "../styles/index.css";
 import {
@@ -30,6 +31,7 @@ import {
   type NuageLinkProps,
   Page,
   Pagination,
+  Presence,
   ProgressBar,
   ScrollChromeProvider,
   SearchField,
@@ -56,9 +58,24 @@ import { NuageRouterProvider } from "../router.js";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+// jsdom では動かないため、対象の要素にだけ完了を制御できるアニメーションを持たせる。
+function mockAnimation(element: Element) {
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  Object.defineProperty(element, "getAnimations", {
+    value: () => [{ finished, effect: { getComputedTiming: () => ({ endTime: 160 }) } }],
+  });
+  return async () => {
+    finish();
+  };
+}
 
 function ToastHarness() {
   const show = useToast();
@@ -489,6 +506,225 @@ describe("@nuage/ui 部品", () => {
     fireEvent.click(document.querySelector(".nui-modal-backdrop")!);
     expect((screen.getByRole("button", { name: "Close" }) as HTMLButtonElement).disabled).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test("Modal は閉じる直前の内容を残し、フォーカスと操作をすぐに背後へ返す", async () => {
+    const onClose = vi.fn();
+    const view = (target: string | null) => (
+      <StrictMode>
+        <button>一覧</button>
+        <Modal
+          open={target !== null}
+          onClose={onClose}
+          title={target ? "アーカイブ" : "解除"}
+          footer={target && "確認"}
+        >
+          {target}
+        </Modal>
+      </StrictMode>
+    );
+    const { rerender } = render(view(null));
+    const trigger = screen.getByText("一覧");
+    trigger.focus();
+    rerender(view("旧本文"));
+    rerender(view("プレビュー"));
+    const dialog = screen.getByRole("dialog");
+    const backdrop = dialog.parentElement!;
+    const close = screen.getByRole("button", { name: "閉じる" });
+    expect(document.activeElement).toBe(dialog);
+    const finish = mockAnimation(backdrop);
+
+    rerender(view(null));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector('[role="dialog"][aria-modal="true"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(backdrop.dataset.state).toBe("exiting");
+    expect(backdrop.hasAttribute("inert")).toBe(true);
+    expect(backdrop.getAttribute("aria-hidden")).toBe("true");
+    expect(getComputedStyle(backdrop).pointerEvents).toBe("none");
+    expect(dialog.textContent).toBe("アーカイブプレビュー確認");
+    fireEvent.click(backdrop);
+    fireEvent.click(close);
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(true);
+    expect(fireEvent.keyDown(window, { key: "Tab" })).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+    await act(finish);
+    expect(backdrop.isConnected).toBe(false);
+  });
+
+  test("閉じ始めた手前の Modal は背後の Modal の Esc を妨げない", () => {
+    const front = vi.fn();
+    const back = vi.fn();
+    const view = (open: boolean) => (
+      <>
+        <Modal open title="背後" onClose={back}>
+          一覧
+        </Modal>
+        <Modal open={open} elevated title="手前" onClose={front}>
+          詳細
+        </Modal>
+      </>
+    );
+    const { rerender } = render(view(true));
+    mockAnimation(screen.getByRole("dialog", { name: "手前" }).parentElement!);
+    rerender(view(false));
+    expect(screen.getByText("詳細")).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("背後");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(front).not.toHaveBeenCalled();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  test("Modal は終了前に最新の内容で開き直せ、前回の完了通知を無視する", async () => {
+    const view = (open: boolean, text: string) => (
+      <StrictMode>
+        <Modal open={open} title={text} onClose={() => {}}>
+          {text}
+        </Modal>
+      </StrictMode>
+    );
+    const { rerender } = render(view(true, "初回"));
+    const backdrop = screen.getByRole("dialog").parentElement!;
+    const finish = mockAnimation(backdrop);
+    rerender(view(false, ""));
+    expect(backdrop.dataset.state).toBe("exiting");
+    rerender(view(true, "最新"));
+    await act(finish);
+    expect(screen.getByRole("dialog", { name: "最新" }).textContent).toBe("最新最新");
+    expect(document.querySelectorAll(".nui-modal")).toHaveLength(1);
+    expect(backdrop.hasAttribute("inert")).toBe(false);
+    expect(backdrop.dataset.state).toBe("open");
+  });
+
+  test("Presence は条件付きの部品内の Modal の Portal が閉じるまで待つ", async () => {
+    function EditModal() {
+      return (
+        <Modal open title="編集" onClose={() => {}}>
+          入力中
+        </Modal>
+      );
+    }
+    const view = (editing: boolean) => (
+      <StrictMode>
+        <Presence>{editing && <EditModal />}</Presence>
+      </StrictMode>
+    );
+    const { rerender, container } = render(view(true));
+    const sheet = screen.getByRole("dialog");
+    const backdrop = sheet.parentElement!;
+    const finish = mockAnimation(backdrop);
+    const finishSheet = mockAnimation(sheet);
+    rerender(view(false));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(backdrop.dataset.state).toBe("exiting");
+    expect(screen.getByText("入力中")).toBeTruthy();
+    await act(finish);
+    expect(sheet.isConnected).toBe(true);
+    await act(finishSheet);
+    expect(document.querySelector(".nui-modal")).toBeNull();
+    expect(container.childElementCount).toBe(0);
+  });
+
+  test("Presence は独自要素に開閉状態を渡し、完了通知がなくても取り外す", () => {
+    vi.useFakeTimers();
+    const view = (open: boolean) => <Presence>{open && <aside>設定</aside>}</Presence>;
+    const { rerender } = render(view(true));
+    const panel = screen.getByText("設定");
+    mockAnimation(panel);
+    expect(panel.parentElement?.dataset.state).toBe("open");
+    rerender(view(false));
+    expect(panel.parentElement?.dataset.state).toBe("exiting");
+    expect(panel.parentElement?.hasAttribute("inert")).toBe(true);
+    act(() => vi.runAllTimers());
+    expect(panel.isConnected).toBe(false);
+  });
+
+  test("Modal の Tab 移動は Presence で閉じている操作を飛ばす", () => {
+    const view = (open: boolean) => (
+      <Modal open title="設定" onClose={() => {}}>
+        <button>保存</button>
+        <Presence>{open && <button>編集</button>}</Presence>
+      </Modal>
+    );
+    const { rerender } = render(view(true));
+    mockAnimation(screen.getByText("編集"));
+    rerender(view(false));
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(screen.getByText("保存"));
+  });
+
+  test("動きがない場合と軽減設定時は Modal と Presence を即座に外す", () => {
+    const view = (open: boolean) => (
+      <>
+        <Modal open={open} title="詳細" onClose={() => {}}>
+          本文
+        </Modal>
+        <Presence>{open && <aside>設定</aside>}</Presence>
+      </>
+    );
+    const { rerender } = render(view(true));
+    rerender(view(false));
+    expect(document.querySelector(".nui-modal, aside")).toBeNull();
+
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+    }));
+    rerender(view(true));
+    mockAnimation(screen.getByRole("dialog").parentElement!);
+    mockAnimation(screen.getByText("設定"));
+    rerender(view(false));
+    expect(document.querySelector(".nui-modal, aside")).toBeNull();
+  });
+
+  test("背景と Toast はフェードし、768px 以下ではシートも下へ移動する", () => {
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => Array.from(sheet.cssRules));
+    const fade = rules.find(
+      (r) => r instanceof CSSStyleRule && r.style.animation.includes("nui-fade-out"),
+    ) as CSSStyleRule;
+    expect(fade.selectorText).toContain(".nui-modal-backdrop");
+    expect(fade.selectorText).toContain(".nui-toast");
+    expect(fade.style.animation).toContain("var(--duration-exit)");
+    expect(
+      rules.some(
+        (r) =>
+          r instanceof CSSMediaRule &&
+          r.conditionText.includes("max-width: 768px") &&
+          r.cssText.includes("nui-sheet-out"),
+      ),
+    ).toBe(true);
+    expect(
+      rules.some(
+        (r) =>
+          r.cssText.startsWith("@keyframes nui-sheet-out") &&
+          r.cssText.includes("translateY(100%)"),
+      ),
+    ).toBe(true);
+  });
+
+  test("Toast は表示時間の後に個別に消え、動きがない場合は即座に外れる", async () => {
+    vi.useFakeTimers();
+    render(
+      <StrictMode>
+        <ToastProvider duration={500}>
+          <ToastHarness />
+        </ToastProvider>
+      </StrictMode>,
+    );
+    const trigger = screen.getByText("Trigger");
+    fireEvent.click(trigger);
+    const toast = screen.getByText("Saved!");
+    const finish = mockAnimation(toast);
+    act(() => vi.advanceTimersByTime(499));
+    expect(toast.dataset.state).toBe("open");
+    fireEvent.click(trigger);
+    act(() => vi.advanceTimersByTime(1));
+    expect(toast.dataset.state).toBe("exiting");
+    expect(screen.getAllByText("Saved!")).toHaveLength(2);
+    await act(finish);
+    expect(toast.isConnected).toBe(false);
+    expect(screen.getByText("Saved!").dataset.state).toBe("open");
+    act(() => vi.advanceTimersByTime(499));
+    expect(screen.queryByText("Saved!")).toBeNull();
   });
 
   test("ToastProvider と useToast / useOptionalToast が動作する", () => {

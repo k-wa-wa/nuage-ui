@@ -71,6 +71,7 @@ export { ListItem, ListRadioGroup, ListRadioItem, ListSection } from "./componen
 export { Modal } from "./components/Modal.js";
 export { Page } from "./components/Page.js";
 export { Pagination } from "./components/Pagination.js";
+export { Presence } from "./components/Presence.js";
 export { ProgressBar } from "./components/ProgressBar.js";
 export { Segmented, type SegmentOption } from "./components/Segmented.js";
 export { Skeleton } from "./components/Skeleton.js";

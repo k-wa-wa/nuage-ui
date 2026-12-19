@@ -1322,6 +1322,17 @@ html[data-keyboard-open='true'] .nui-page-footer {
   border-top: 1px solid var(--line);
 }
 
+/* 背景と中身を一緒に薄くする。閉じ始めたら背後の操作を妨げない。 */
+.nui-modal-backdrop[data-state='exiting'],
+.nui-toast[data-state='exiting'] {
+  pointer-events: none;
+  animation: nui-fade-out var(--duration-exit) var(--ease-snappy) forwards;
+}
+
+.nui-modal-backdrop[data-state='exiting'] > .nui-modal {
+  animation: none;
+}
+
 /* スマホ幅では下から出るシートにする */
 @media (max-width: 768px) {
   .nui-modal-backdrop {
@@ -1336,6 +1347,9 @@ html[data-keyboard-open='true'] .nui-page-footer {
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     animation: nui-sheet-in var(--duration-nav) var(--ease-nav);
   }
+  .nui-modal-backdrop[data-state='exiting'] > .nui-modal {
+    animation: nui-sheet-out var(--duration-exit) var(--ease-snappy) forwards;
+  }
   .nui-modal-body {
     padding-bottom: calc(var(--space-4) + var(--safe-bottom));
   }
@@ -1344,6 +1358,18 @@ html[data-keyboard-open='true'] .nui-page-footer {
 @keyframes nui-fade-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes nui-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes nui-sheet-out {
+  to {
+    transform: translateY(100%);
   }
 }
 

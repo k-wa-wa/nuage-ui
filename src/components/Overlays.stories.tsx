@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "./Button.js";
 import { Modal } from "./Modal.js";
+import { Presence } from "./Presence.js";
 import { ToastProvider, useToast } from "./Toast.js";
 
 const meta: Meta = { title: "Components/Overlays" };
@@ -29,6 +30,27 @@ export const ModalAndSheet: StoryObj = {
         >
           <p>スマホ幅では下から出るシートになる。</p>
         </Modal>
+      </>
+    );
+  },
+};
+
+function EditModal({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal open title="プロフィールの編集" onClose={onClose}>
+      <p>閉じると編集画面ごと取り外す。</p>
+      <Button onClick={onClose}>完了</Button>
+    </Modal>
+  );
+}
+
+export const ConditionalModal: StoryObj = {
+  render: function Render() {
+    const [editing, setEditing] = useState(false);
+    return (
+      <>
+        <Button onClick={() => setEditing(true)}>編集する</Button>
+        <Presence>{editing && <EditModal onClose={() => setEditing(false)} />}</Presence>
       </>
     );
   },
