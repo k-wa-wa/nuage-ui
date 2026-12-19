@@ -4,7 +4,6 @@ import { X } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
-  useCallback,
   useContext,
   useEffect,
   useId,
@@ -121,18 +120,9 @@ export function Modal(props: ModalProps) {
   }, [open, parent, portals, clear]);
 
   const previousActive = useRef<HTMLElement | null>(null);
-  const restoreFocus = useCallback(() => {
-    const target = previousActive.current;
-    if (target?.isConnected && !target.closest("[inert]")) target.focus();
-  }, []);
-
-  // open の切り替えを経ずに部品ごと取り外されたときも、DOM 更新後に復帰する。
-  useEffect(() => restoreFocus, [restoreFocus]);
-
-  useLayoutEffect(() => {
+  // 切り替え時は DOM 更新後に旧モーダルの復帰を済ませてから、新しいモーダルにフォーカスする。
+  useEffect(() => {
     if (!open) {
-      // 呼び出し元の disabled や inert が解除されるまで待つ。
-      restoreFocus();
       previousActive.current = null;
       return;
     }
@@ -148,6 +138,14 @@ export function Modal(props: ModalProps) {
       target.focus({ preventScroll: true });
     }
 
+    return () => {
+      const target = previousActive.current;
+      if (target?.isConnected && !target.closest("[inert]")) target.focus();
+    };
+  }, [open, initialFocusRef]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       const currentDialog = dialogRef.current;
       if (!currentDialog) return;
@@ -199,7 +197,7 @@ export function Modal(props: ModalProps) {
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, initialFocusRef, restoreFocus]);
+  }, [open]);
 
   if (!content || typeof document === "undefined") return null;
 
