@@ -5,19 +5,51 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import type { Tone } from "./Badge.js";
+import { waitForExit } from "./Presence.js";
 
 interface ToastItem {
   id: number;
   message: ReactNode;
   tone: Tone;
+  duration: number;
 }
 
 const ToastContext = createContext<((message: ReactNode, tone?: Tone) => void) | null>(null);
+
+function Toast({ item, remove }: { item: ToastItem; remove: (id: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [exiting, setExiting] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setExiting(true), item.duration);
+    return () => window.clearTimeout(timer);
+  }, [item.duration]);
+
+  useLayoutEffect(() => {
+    if (!exiting || !ref.current) return;
+    return waitForExit([ref.current], null, () => remove(item.id));
+  }, [exiting, item.id, remove]);
+
+  return (
+    <div
+      ref={ref}
+      className="nui-toast"
+      data-tone={item.tone}
+      data-state={exiting ? "exiting" : "open"}
+      inert={exiting}
+      aria-hidden={exiting || undefined}
+    >
+      {item.message}
+    </div>
+  );
+}
 
 /** 画面の上に短く出す知らせ (トースト) を出せるようにする。 */
 export function ToastProvider({
@@ -32,20 +64,20 @@ export function ToastProvider({
   const show = useCallback(
     (message: ReactNode, tone: Tone = "neutral") => {
       const id = ++seq.current;
-      setItems((prev) => [...prev, { id, message, tone }]);
-      window.setTimeout(() => setItems((prev) => prev.filter((t) => t.id !== id)), duration);
+      setItems((prev) => [...prev, { id, message, tone, duration }]);
     },
     [duration],
   );
+  const remove = useCallback((id: number) => {
+    setItems((prev) => prev.filter((t) => t.id !== id));
+  }, []);
   const value = useMemo(() => show, [show]);
   return (
     <ToastContext.Provider value={value}>
       {children}
       <div className="nui-toasts" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className="nui-toast" data-tone={t.tone}>
-            {t.message}
-          </div>
+          <Toast key={t.id} item={t} remove={remove} />
         ))}
       </div>
     </ToastContext.Provider>

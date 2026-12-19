@@ -103,6 +103,44 @@ export function App() {
 
 `NuageProvider` を指定しない場合、`Card` や `ListItem` のリンクは素の `<a href>` にフォールバックし、`NuageProvider` の `onBack` 未指定時は `window.history.back()` にフォールバックするため、Storybook や単体テストでもそのまま動作する。
 
+### 条件付きで表示するモーダルとパネル
+
+`<Modal open={open}>` は `open` を `false` にすると閉じる動きが付く。モーダルを含む部品ごと取り外す場合は、条件式の外に `Presence` を置く。`Presence` の子は 1 つとし、独立して開閉する部品はそれぞれ包む。`EditModal` 内の `Modal` はそのまま使える。
+
+```tsx
+import { Presence } from '@nuage/ui'
+
+<Presence>{item && <EditModal key={item.id} item={item} onClose={close} />}</Presence>
+```
+
+編集対象ごとに異なる `key` を子に付ける。閉じる途中で別の対象を開いたとき、前の対象の入力値を引き継がずに済む。
+
+自前のパネルは `<Presence>{open && <aside className="panel" />}</Presence>` のように包む。`Presence` のラッパー要素（`display: contents`）に付く `data-state` で、直下の要素の動きを切り替える。
+
+```css
+[data-state='open'] > .panel {
+  animation: nui-fade-in var(--duration-release) var(--ease-snappy);
+}
+[data-state='exiting'] > .panel {
+  animation: nui-fade-out var(--duration-exit) var(--ease-snappy) forwards;
+}
+```
+
+自前のダイアログでは、`Presence` の内側で `useIsExiting()` を呼ぶ。閉じ始めにダイアログの属性を外し、背後のショートカットを再び使えるようにする。
+
+```tsx
+import { useIsExiting } from '@nuage/ui'
+
+function Settings() {
+  const exiting = useIsExiting()
+  return (
+    <div className="panel" role={exiting ? undefined : 'dialog'} aria-modal={exiting ? undefined : true}>
+      設定
+    </div>
+  )
+}
+```
+
 ### 共通 UI ラベルの上書き（i18n）
 
 既定では各コンポーネントの読み上げラベル等は日本語（`DEFAULT_NUAGE_UI_LABELS`）である。`NuageUIProvider`、`AppShell` の `labels` prop、または `NuageProvider` の `labels` prop に `Partial<NuageUILabels>` を渡すと、子孫コンポーネントの共通ラベル（戻る・閉じる・読み込み中・検索・消す・タブ・ペイン幅調整・件数バッジ・ページ送り）を上書きできる。
@@ -238,7 +276,7 @@ t(EMPTY_MESSAGE_IDS[filter])
 
 | エントリ | 主な公開 API |
 | --- | --- |
-| `@nuage/ui` | `NuageProvider`, `AppShell`, `NuageUIProvider`, `DEFAULT_NUAGE_UI_LABELS`, `useNuageUILabels`, `NuageUILabels`, `useMediaQuery`, `useIsWide`, `usePrefersReducedMotion`, `useIsStandalone`, `WIDE_QUERY`, `Page`, `Toolbar`, `SplitView`, `TabBar`, `BackButton`, `ScrollChromeProvider`, `useScrollChrome`, `evaluateAutoHideScroll`, `Button`, `IconButton`, `Badge`, `Chip`, `Card`, `ListSection`, `ListItem`, `ListRadioGroup`, `ListRadioItem`, `TextField`, `TextArea`, `SearchField`, `SelectField`, `FileField`, `Segmented`, `Toggle`, `Spinner`, `LoadingState`, `EmptyState`, `Skeleton`, `Modal`, `ToastProvider`, `useToast`, `useOptionalToast`, `Alert`, `ProgressBar`, `Pagination`, `Table`, `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`, `Container`, `Grid`, `Stack` |
+| `@nuage/ui` | `NuageProvider`, `AppShell`, `NuageUIProvider`, `DEFAULT_NUAGE_UI_LABELS`, `useNuageUILabels`, `NuageUILabels`, `useMediaQuery`, `useIsWide`, `usePrefersReducedMotion`, `useIsStandalone`, `WIDE_QUERY`, `Page`, `Toolbar`, `SplitView`, `TabBar`, `BackButton`, `ScrollChromeProvider`, `useScrollChrome`, `evaluateAutoHideScroll`, `Button`, `IconButton`, `Badge`, `Chip`, `Card`, `ListSection`, `ListItem`, `ListRadioGroup`, `ListRadioItem`, `TextField`, `TextArea`, `SearchField`, `SelectField`, `FileField`, `Segmented`, `Toggle`, `Spinner`, `LoadingState`, `EmptyState`, `Skeleton`, `Modal`, `Presence`, `useIsExiting`, `ToastProvider`, `useToast`, `useOptionalToast`, `Alert`, `ProgressBar`, `Pagination`, `Table`, `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`, `Container`, `Grid`, `Stack` |
 | `@nuage/ui/intl` | `createT`, `useT`, `DEFAULT_KEY_NAMING_RULES`, `IntlFormatter`, `MessageArgsMap`, `MessageIdOf`, `TranslateArgs`, `TranslateFn`, `KeyNamingRules`, `NuageI18nConfig` |
 | `@nuage/ui/router` | `NuageRouterProvider`, `StackView`, `TabbedStacks`, `useStack`, `useIsTopPage`, `usePageLocation`, `nextStack`, `NuageNav` |
 | CLI（`bin`） | `nuage-i18n-types`, `nuage-i18n-verify` |

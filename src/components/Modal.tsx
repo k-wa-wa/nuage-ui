@@ -1,10 +1,20 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useNuageUILabels } from "../shell/labels.js";
 import { IconButton } from "./Button.js";
+import { ExitContext, useRetained, waitForExit } from "./Presence.js";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -32,7 +42,7 @@ function getEffectiveZIndex(el: HTMLElement): number {
 function getTopmostModalDialog(): HTMLElement | null {
   const modalDialogs = Array.from(
     document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'),
-  );
+  ).filter((dialog) => !dialog.closest("[inert]"));
   if (modalDialogs.length === 0) return null;
   let topmost = modalDialogs[0];
   let highestZ = getEffectiveZIndex(topmost);
@@ -49,7 +59,7 @@ function getTopmostModalDialog(): HTMLElement | null {
 
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => el.getAttribute("aria-hidden") !== "true",
+    (el) => el.getAttribute("aria-hidden") !== "true" && !el.closest("[inert]"),
   );
 }
 
@@ -77,19 +87,24 @@ interface ModalProps {
  * 補助的な詳細・設定を出すモーダルである (規約 4)。スマホ幅では下から出るシートになる。
  * 背景を押す・右上の × ・Esc で閉じる。Tab トラップと閉じた際のフォーカス復帰を備える。
  */
-export function Modal({
-  open,
-  onClose,
-  title,
-  children,
-  footer,
-  size = "md",
-  closeDisabled = false,
-  dismissible = true,
-  closeLabel,
-  elevated = false,
-  initialFocusRef,
-}: ModalProps) {
+export function Modal(props: ModalProps) {
+  const parent = useContext(ExitContext);
+  const [portals] = useState(() => new Set<Element>());
+  const open = props.open && !parent;
+  const [content, clear] = useRetained(open ? props : null);
+  const {
+    onClose,
+    title,
+    children,
+    footer,
+    size = "md",
+    closeDisabled = false,
+    dismissible = true,
+    closeLabel,
+    elevated = false,
+    initialFocusRef,
+  } = content ?? props;
+  const backdropRef = useRef<HTMLDivElement>(null);
   const labels = useNuageUILabels();
   const isCloseDisabled = closeDisabled || !dismissible;
   const titleId = useId();
@@ -99,19 +114,38 @@ export function Modal({
   onCloseRef.current = onClose;
   closeDisabledRef.current = isCloseDisabled;
 
+  useLayoutEffect(() => {
+    if (open || !backdropRef.current || !dialogRef.current) return;
+    return waitForExit([backdropRef.current, dialogRef.current, ...portals], parent, clear);
+  }, [open, parent, portals, clear]);
+
+  const previousActive = useRef<HTMLElement | null>(null);
+  // 切り替え時は DOM 更新後に旧モーダルの復帰を済ませてから、新しいモーダルにフォーカスする。
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      previousActive.current = null;
+      return;
+    }
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const previousActive =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!previousActive.current && document.activeElement instanceof HTMLElement) {
+      previousActive.current = document.activeElement;
+    }
 
     if (getTopmostModalDialog() === dialog) {
       const target = initialFocusRef?.current ?? dialog;
       target.focus({ preventScroll: true });
     }
 
+    return () => {
+      const target = previousActive.current;
+      if (target?.isConnected && !target.closest("[inert]")) target.focus();
+    };
+  }, [open, initialFocusRef]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       const currentDialog = dialogRef.current;
       if (!currentDialog) return;
@@ -162,29 +196,30 @@ export function Modal({
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      if (previousActive?.isConnected) {
-        previousActive.focus();
-      }
     };
-  }, [open, initialFocusRef]);
+  }, [open]);
 
-  if (!open || typeof document === "undefined") return null;
+  if (!content || typeof document === "undefined") return null;
 
-  return createPortal(
+  const portal = createPortal(
     <div
+      ref={backdropRef}
       className="nui-modal-backdrop"
+      data-state={open ? "open" : "exiting"}
+      inert={!open}
+      aria-hidden={!open || undefined}
       data-elevated={elevated ? "true" : "false"}
       style={{ zIndex: elevated ? 250 : 200 }}
-      onClick={isCloseDisabled ? undefined : onClose}
+      onClick={open && !isCloseDisabled ? onClose : undefined}
     >
       <div
         ref={dialogRef}
         className="nui-modal"
         data-size={size}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
+        role={open ? "dialog" : undefined}
+        aria-modal={open || undefined}
+        aria-labelledby={open ? titleId : undefined}
+        tabIndex={open ? -1 : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="nui-modal-header">
@@ -195,7 +230,7 @@ export function Modal({
             label={closeLabel ?? labels.close}
             icon={<X size={18} aria-hidden="true" />}
             disabled={isCloseDisabled}
-            onClick={onClose}
+            onClick={open ? onClose : undefined}
           />
         </div>
         <div className="nui-modal-body nui-scroll">{children}</div>
@@ -203,5 +238,8 @@ export function Modal({
       </div>
     </div>,
     document.body,
+  );
+  return (
+    <ExitContext.Provider value={open ? null : (parent ?? portals)}>{portal}</ExitContext.Provider>
   );
 }
