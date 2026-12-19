@@ -122,7 +122,7 @@ import { Presence } from '@nuage/ui'
   animation: nui-fade-in var(--duration-release) var(--ease-snappy);
 }
 [data-state='exiting'] > .panel {
-  animation: nui-fade-out var(--duration-exit) var(--ease-snappy) forwards;
+  animation: nui-fade-out var(--duration-exit) var(--ease-exit) forwards;
 }
 ```
 
