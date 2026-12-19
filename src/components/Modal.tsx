@@ -1,7 +1,17 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useNuageUILabels } from "../shell/labels.js";
 import { IconButton } from "./Button.js";
@@ -33,7 +43,7 @@ function getEffectiveZIndex(el: HTMLElement): number {
 function getTopmostModalDialog(): HTMLElement | null {
   const modalDialogs = Array.from(
     document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'),
-  );
+  ).filter((dialog) => !dialog.closest("[inert]"));
   if (modalDialogs.length === 0) return null;
   let topmost = modalDialogs[0];
   let highestZ = getEffectiveZIndex(topmost);
@@ -80,6 +90,7 @@ interface ModalProps {
  */
 export function Modal(props: ModalProps) {
   const parent = useContext(ExitContext);
+  const [portals] = useState(() => new Set<Element>());
   const open = props.open && !parent;
   const [content, clear] = useRetained(open ? props : null);
   const {
@@ -106,16 +117,31 @@ export function Modal(props: ModalProps) {
 
   useLayoutEffect(() => {
     if (open || !backdropRef.current || !dialogRef.current) return;
-    return waitForExit([backdropRef.current, dialogRef.current], parent, clear);
-  }, [open, parent, clear]);
+    return waitForExit([backdropRef.current, dialogRef.current, ...portals], parent, clear);
+  }, [open, parent, portals, clear]);
+
+  const previousActive = useRef<HTMLElement | null>(null);
+  const restoreFocus = useCallback(() => {
+    const target = previousActive.current;
+    if (target?.isConnected && !target.closest("[inert]")) target.focus();
+  }, []);
+
+  // open の切り替えを経ずに部品ごと取り外されたときも、DOM 更新後に復帰する。
+  useEffect(() => restoreFocus, [restoreFocus]);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open) {
+      // 呼び出し元の disabled や inert が解除されるまで待つ。
+      restoreFocus();
+      previousActive.current = null;
+      return;
+    }
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const previousActive =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!previousActive.current && document.activeElement instanceof HTMLElement) {
+      previousActive.current = document.activeElement;
+    }
 
     if (getTopmostModalDialog() === dialog) {
       const target = initialFocusRef?.current ?? dialog;
@@ -172,15 +198,12 @@ export function Modal(props: ModalProps) {
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      if (previousActive?.isConnected) {
-        previousActive.focus();
-      }
     };
-  }, [open, initialFocusRef]);
+  }, [open, initialFocusRef, restoreFocus]);
 
   if (!content || typeof document === "undefined") return null;
 
-  return createPortal(
+  const portal = createPortal(
     <div
       ref={backdropRef}
       className="nui-modal-backdrop"
@@ -217,5 +240,8 @@ export function Modal(props: ModalProps) {
       </div>
     </div>,
     document.body,
+  );
+  return (
+    <ExitContext.Provider value={open ? null : (parent ?? portals)}>{portal}</ExitContext.Provider>
   );
 }

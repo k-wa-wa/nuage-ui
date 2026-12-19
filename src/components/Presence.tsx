@@ -2,7 +2,7 @@
 
 import {
   createContext,
-  type ReactNode,
+  type ReactElement,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -12,6 +12,11 @@ import {
 
 // 閉じる親がある間だけ、Portal などの終了を待つ要素を集める。
 export const ExitContext = createContext<Set<Element> | null>(null);
+
+/** 自前のダイアログで、閉じ始めに role や aria-modal を外すために使う。 */
+export function useIsExiting(): boolean {
+  return useContext(ExitContext) !== null;
+}
 
 /** 閉じる直前の描画内容を保持し、終了後に参照も解放する。 */
 export function useRetained<T>(value: T | null) {
@@ -64,11 +69,15 @@ export function waitForExit(elements: Element[], parent: Set<Element> | null, do
 }
 
 /** 条件付きの子を、直下の要素と Modal の終了アニメーションが終わるまで保持する。 */
-export function Presence({ children }: { children: ReactNode }) {
+export function Presence({
+  children,
+}: {
+  children: ReactElement | null | undefined | boolean | "";
+}) {
   const parent = useContext(ExitContext);
   const [portals] = useState(() => new Set<Element>());
   const wrapper = useRef<HTMLDivElement>(null);
-  const present = children != null && typeof children !== "boolean";
+  const present = children != null && typeof children !== "boolean" && children !== "";
   const [content, clear] = useRetained(present ? children : null);
   const exiting = !present || parent !== null;
 
@@ -79,7 +88,7 @@ export function Presence({ children }: { children: ReactNode }) {
 
   if (content === null) return null;
   return (
-    <ExitContext.Provider value={exiting ? parent ?? portals : null}>
+    <ExitContext.Provider value={exiting ? (parent ?? portals) : null}>
       <div
         ref={wrapper}
         style={{ display: "contents" }}

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import "../styles/index.css";
@@ -50,6 +50,7 @@ import {
   TextField,
   ToastProvider,
   Toggle,
+  useIsExiting,
   useNuageUILabels,
   useOptionalToast,
   useToast,
@@ -64,10 +65,11 @@ afterEach(() => {
 });
 
 // jsdom では動かないため、対象の要素にだけ完了を制御できるアニメーションを持たせる。
-function mockAnimation(element: Element) {
+function mockAnimation(element: Element, outcome: "finish" | "cancel" = "finish") {
   let finish!: () => void;
-  const finished = new Promise<void>((resolve) => {
-    finish = resolve;
+  const finished = new Promise<void>((resolve, reject) => {
+    finish =
+      outcome === "finish" ? resolve : () => reject(new DOMException("取り消し", "AbortError"));
   });
   Object.defineProperty(element, "getAnimations", {
     value: () => [{ finished, effect: { getComputedTiming: () => ({ endTime: 160 }) } }],
@@ -573,6 +575,199 @@ describe("@nuage/ui 部品", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(front).not.toHaveBeenCalled();
     expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  test("外側の Modal を閉じると入れ子の Modal も操作を終え、両方の終了を待つ", async () => {
+    const onClose = vi.fn();
+    const view = (open: boolean) => (
+      <StrictMode>
+        <button>一覧</button>
+        <Modal open={open} title="外側" onClose={onClose}>
+          <Modal open={open} elevated title="内側" onClose={onClose}>
+            詳細
+          </Modal>
+        </Modal>
+      </StrictMode>
+    );
+    const { rerender } = render(view(false));
+    const trigger = screen.getByText("一覧");
+    trigger.focus();
+    rerender(view(true));
+    const outer = screen.getByRole("dialog", { name: "外側" }).parentElement!;
+    const inner = screen.getByRole("dialog", { name: "内側" }).parentElement!;
+    const finishOuter = mockAnimation(outer);
+    const finishInner = mockAnimation(inner);
+    rerender(view(false));
+    expect(document.querySelector('[role="dialog"], [aria-modal="true"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    for (const backdrop of [outer, inner]) {
+      expect(backdrop.dataset.state).toBe("exiting");
+      expect(backdrop.hasAttribute("inert")).toBe(true);
+      expect(getComputedStyle(backdrop).pointerEvents).toBe("none");
+      fireEvent.click(backdrop);
+    }
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    await act(finishOuter);
+    expect(inner.isConnected).toBe(true);
+    await act(finishInner);
+    expect(document.querySelector(".nui-modal-backdrop")).toBeNull();
+  });
+
+  test.each(["disabled", "inert", "条件付きで取り外す"] as const)(
+    "Modal は呼び出し元の DOM 更新後にフォーカスを戻す（%s）",
+    (mode) => {
+      const view = (open: boolean) => (
+        <StrictMode>
+          <main inert={mode === "inert" && open}>
+            {mode === "inert" && <button>開く</button>}
+            {(mode !== "条件付きで取り外す" || open) && (
+              <Modal open={open} title="編集" onClose={() => {}}>
+                入力
+              </Modal>
+            )}
+            {mode !== "inert" && <button disabled={open}>開く</button>}
+          </main>
+        </StrictMode>
+      );
+      const { rerender } = render(view(false));
+      const trigger = screen.getByText("開く");
+      trigger.focus();
+      rerender(view(true));
+      const dialog = screen.getByRole("dialog");
+      expect(document.activeElement).toBe(dialog);
+      mockAnimation(dialog);
+      // jsdom は inert を無視するため、focus 呼び出し時点の属性も検証する。
+      const states: boolean[] = [];
+      trigger.addEventListener("focus", () =>
+        states.push(!!trigger.closest("[inert], [disabled]")),
+      );
+      rerender(view(false));
+      expect(states).toEqual([false]);
+      expect(document.activeElement).toBe(trigger);
+      if (mode !== "条件付きで取り外す") expect(dialog.isConnected).toBe(true);
+    },
+  );
+
+  test("自前のダイアログは useIsExiting で属性を外し、背後の Modal に Esc を渡せる", async () => {
+    function Settings() {
+      const exiting = useIsExiting();
+      return (
+        <div
+          role={exiting ? undefined : "dialog"}
+          aria-modal={exiting ? undefined : true}
+          style={{ zIndex: 300 }}
+        >
+          設定
+        </div>
+      );
+    }
+    const back = vi.fn();
+    const view = (open: boolean) => (
+      <>
+        <Modal open title="背後" onClose={back}>
+          一覧
+        </Modal>
+        <Presence>{open && <Settings />}</Presence>
+      </>
+    );
+    const { rerender } = render(view(true));
+    const settings = screen.getByText("設定");
+    const finish = mockAnimation(settings);
+    expect(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).toHaveLength(2);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(back).not.toHaveBeenCalled();
+
+    rerender(view(false));
+    expect(settings.hasAttribute("role")).toBe(false);
+    expect(settings.hasAttribute("aria-modal")).toBe(false);
+    expect(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).toHaveLength(1);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(back).toHaveBeenCalledTimes(1);
+    rerender(view(true));
+    await act(finish);
+    expect(settings.matches('[role="dialog"][aria-modal="true"]')).toBe(true);
+    expect(settings.isConnected).toBe(true);
+  });
+
+  test("最前面の判定は inert 配下のダイアログを除く", () => {
+    const onClose = vi.fn();
+    render(
+      <>
+        <Modal open title="背後" onClose={onClose}>
+          一覧
+        </Modal>
+        <div inert>
+          <div role="dialog" aria-modal="true" style={{ zIndex: 300 }}>
+            設定
+          </div>
+        </div>
+      </>,
+    );
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("Presence は空文字で閉じ、途中で別の key を開くと内部状態を引き継がない", async () => {
+    function Edit({ name }: { name: string }) {
+      const [value, setValue] = useState(name);
+      return <input value={value} onChange={(e) => setValue(e.target.value)} />;
+    }
+    const view = (name: string) => <Presence>{name && <Edit key={name} name={name} />}</Presence>;
+    const { rerender, container } = render(view("A"));
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "編集中" } });
+    const finish = mockAnimation(input);
+    rerender(view(""));
+    expect(input.parentElement?.dataset.state).toBe("exiting");
+    expect(screen.getByDisplayValue("編集中")).toBe(input);
+    rerender(view("B"));
+    await act(finish);
+    expect(screen.getByRole("textbox")).toBe(screen.getByDisplayValue("B"));
+    expect(input.isConnected).toBe(false);
+    rerender(view(""));
+    expect(container.childElementCount).toBe(0);
+  });
+
+  test("終了アニメーションが取り消されても Presence は子を取り外す", async () => {
+    const { rerender, container } = render(
+      <Presence>
+        <aside>設定</aside>
+      </Presence>,
+    );
+    const cancel = mockAnimation(screen.getByText("設定"), "cancel");
+    rerender(<Presence>{null}</Presence>);
+    expect(screen.getByText("設定")).toBeTruthy();
+    await act(cancel);
+    expect(container.childElementCount).toBe(0);
+  });
+
+  test("Modal と Toast は終了通知が届かなくても時間切れで取り外す", () => {
+    vi.useFakeTimers();
+    const view = (open: boolean) => (
+      <ToastProvider duration={100}>
+        <ToastHarness />
+        <Modal open={open} title="詳細" onClose={() => {}}>
+          本文
+        </Modal>
+      </ToastProvider>
+    );
+    const { rerender } = render(view(false));
+    fireEvent.click(screen.getByText("Trigger"));
+    const toast = screen.getByText("Saved!");
+    mockAnimation(toast);
+    rerender(view(true));
+    const backdrop = screen.getByRole("dialog").parentElement!;
+    mockAnimation(backdrop);
+    rerender(view(false));
+    act(() => vi.advanceTimersByTime(100));
+    for (const element of [backdrop, toast]) {
+      expect(element.isConnected).toBe(true);
+      expect(element.dataset.state).toBe("exiting");
+    }
+    act(() => vi.runAllTimers());
+    expect(backdrop.isConnected).toBe(false);
+    expect(toast.isConnected).toBe(false);
   });
 
   test("Modal は終了前に最新の内容で開き直せ、前回の完了通知を無視する", async () => {
