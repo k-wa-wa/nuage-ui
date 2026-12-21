@@ -9,6 +9,7 @@
   - `src/styles/tokens.css` 以外の CSS および TSX に生カラー（`#...`, `rgb(...)`, `rgba(...)`, `hsl(...)`, 名前付き色）を書かない。
   - `:hover` は必ず `@media (hover: hover) { ... }` の内側に書く。
   - 変更時は `Validate UI`（`ui-validate.yml`）が通る状態を維持する。
+- UI を変える前は仕様・案を、実装後は実際に動く画面を、`~/ghq/github.com/k-wa-wa/nuage-workspace/.agents/skills/design-review/SKILL.md` に従ってレビューする。
 
 ## モジュール境界
 
