@@ -11,12 +11,23 @@ const preview: Preview = {
 		layout: 'fullscreen',
 		backgrounds: { disable: true }
 	},
+	globalTypes: {
+		theme: {
+			description: '明暗',
+			toolbar: { title: '明暗', icon: 'paintbrush', items: ['dark', 'auto'], dynamicTitle: true }
+		}
+	},
+	initialGlobals: { theme: 'dark' },
 	decorators: [
-		(Story) => (
+		(Story, { globals }) => {
+			if (globals.theme === 'auto') document.documentElement.dataset.nuageTheme = 'auto'
+			else delete document.documentElement.dataset.nuageTheme
+			return (
 			<div style={{ position: 'relative', minHeight: '100vh', padding: 16, background: 'var(--bg)', color: 'var(--fg)' }}>
 				<Story />
 			</div>
-		)
+			)
+		}
 	]
 }
 

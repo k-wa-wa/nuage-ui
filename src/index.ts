@@ -55,6 +55,7 @@ export {
 export { TabBar, type TabBarItem, type TabBarProps } from "./navigation/TabBar.js";
 
 export { Alert } from "./components/Alert.js";
+export { Avatar } from "./components/Avatar.js";
 export { Badge, Chip, type Tone } from "./components/Badge.js";
 export { Button, IconButton } from "./components/Button.js";
 export { Card } from "./components/Card.js";
@@ -66,6 +67,7 @@ export {
   TextField,
   type SelectOption,
 } from "./components/Fields.js";
+export { Chat, ChatDay, ChatRow } from "./components/Chat.js";
 export { Container, Grid, Stack } from "./components/Grid.js";
 export { ListItem, ListRadioGroup, ListRadioItem, ListSection } from "./components/List.js";
 export { Modal } from "./components/Modal.js";

@@ -153,6 +153,59 @@
   right: -12px;
 }
 
+.nui-tabbar-dot {
+  position: absolute;
+  top: -2px;
+  right: -8px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--warn);
+}
+
+/* 画面の下端に固定する形。入力欄のある画面で、浮いたタブバーと重ならないようにする */
+.nui-tabbar[data-variant='docked'] {
+  position: static;
+  flex: none;
+  padding: 0 0 var(--safe-bottom);
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  pointer-events: auto;
+}
+
+/* autoHide で隠れたものは、キーボードで移ってきたら出し直せるよう残す */
+.nui-tabbar[data-variant='docked'][data-hidden='true']:not([data-auto-hide='true']),
+html[data-keyboard-open='true'] .nui-tabbar[data-variant='docked'] {
+  display: none;
+}
+
+.nui-tabbar[data-variant='docked'] .nui-tabbar-inner {
+  height: 48px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.nui-tabbar[data-variant='docked'] .nui-tabbar-item[data-active='true'] {
+  background: none;
+  font-weight: 600;
+}
+
+/* 端末の下端の余白は、固定したタブバーが取る */
+.nui-app:has(.nui-tabbar[data-variant='docked'][data-hidden='false']) .nui-page-footer {
+  padding-bottom: var(--space-2);
+}
+
+.nui-app:has(.nui-tabbar[data-variant='docked'][data-hidden='false']) .nui-page-content {
+  padding-bottom: var(--space-4);
+}
+
 /* PC 幅ではタブバーを隠す (SSR 初期表示時のちらつき抑止) */
 @media (min-width: 900px) {
   .nui-tabbar.nui-tabbar-mobile-only {
@@ -386,17 +439,17 @@ html[data-keyboard-open='true'] .nui-page-footer {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  height: 36px;
+  height: var(--control-height);
   padding: 0 var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--control-weight);
   white-space: nowrap;
 }
 
 .nui-button[data-size='sm'] {
-  height: 28px;
+  height: var(--control-height-sm);
   padding: 0 var(--space-3);
   font-size: var(--text-sm);
 }
@@ -408,7 +461,7 @@ html[data-keyboard-open='true'] .nui-page-footer {
 
 .nui-button[data-variant='primary'] {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
 }
 
 .nui-button[data-variant='secondary'] {
@@ -457,7 +510,7 @@ html[data-keyboard-open='true'] .nui-page-footer {
 .nui-button[data-variant='primary'] .nui-spinner,
 .nui-icon-button[data-variant='filled'] .nui-spinner {
   border-color: var(--muted-border);
-  border-top-color: var(--bg);
+  border-top-color: var(--on-accent);
 }
 
 .nui-icon-button[data-variant='danger'] .nui-spinner {
@@ -469,8 +522,8 @@ html[data-keyboard-open='true'] .nui-page-footer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: var(--control-height);
+  height: var(--control-height);
   border-radius: var(--radius-full);
   color: var(--fg);
 }
@@ -482,7 +535,7 @@ html[data-keyboard-open='true'] .nui-page-footer {
 
 .nui-icon-button[data-variant='filled'] {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
 }
 
 .nui-icon-button[data-variant='danger'] {
@@ -740,7 +793,7 @@ html[data-keyboard-open='true'] .nui-page-footer {
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 44px;
+  min-height: var(--list-item-height);
   padding: var(--space-2) var(--space-3);
   text-align: left;
   font-size: var(--text-md);
@@ -853,10 +906,11 @@ html[data-keyboard-open='true'] .nui-page-footer {
 
 .nui-input {
   width: 100%;
+  min-height: var(--input-height);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--bg);
+  background: var(--input-bg);
   color: var(--fg);
   font: inherit;
   font-size: var(--text-md);
@@ -1010,7 +1064,7 @@ html[data-keyboard-open='true'] .nui-page-footer {
   width: 20px;
   height: 20px;
   border-radius: var(--radius-full);
-  background: var(--fg);
+  background: var(--toggle-thumb);
   transition: transform var(--duration-release) var(--ease-spring);
 }
 
@@ -1395,11 +1449,16 @@ html[data-keyboard-open='true'] .nui-page-footer {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* left: 50% のままだと幅の上限が画面の半分になり、短い文でも折り返す */
+  width: max-content;
+  max-width: calc(100vw - var(--space-6));
   transform: translateX(-50%);
   pointer-events: none;
 }
 
 .nui-toast {
+  align-self: center;
+  max-width: 420px;
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-full);
@@ -1429,4 +1488,144 @@ html[data-keyboard-open='true'] .nui-page-footer {
   border-radius: var(--radius-sm);
   padding: 1px var(--space-1);
   color: var(--muted);
+}
+
+/* ---------- 頭文字アイコン・会話 ---------- */
+.nui-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  color: var(--on-person);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nui-avatar[data-bot='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.nui-avatar[data-tone='1'] {
+  background: var(--person-1);
+}
+
+.nui-avatar[data-tone='2'] {
+  background: var(--person-2);
+}
+
+.nui-avatar[data-tone='3'] {
+  background: var(--person-3);
+}
+
+.nui-avatar[data-tone='4'] {
+  background: var(--person-4);
+}
+
+.nui-avatar[data-tone='5'] {
+  background: var(--person-5);
+}
+
+.nui-avatar[data-tone='6'] {
+  background: var(--person-6);
+}
+
+.nui-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3);
+}
+
+.nui-chat-day {
+  align-self: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--muted-subtle);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.nui-chat-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.nui-chat-row[data-side='end'] {
+  justify-content: flex-end;
+}
+
+.nui-chat-column {
+  min-width: 0;
+  max-width: calc(100% - 36px);
+}
+
+.nui-chat-row[data-side='end'] .nui-chat-column {
+  max-width: 84%;
+}
+
+.nui-chat-name {
+  margin-bottom: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.nui-chat-line {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.nui-chat-row[data-side='end'] .nui-chat-line {
+  flex-direction: row-reverse;
+}
+
+.nui-chat-time {
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.nui-chat-bubble {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm) var(--radius-lg) var(--radius-lg);
+  background: var(--card);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.nui-chat-row[data-side='end'] .nui-chat-bubble {
+  border-color: transparent;
+  border-radius: var(--radius-lg) var(--radius-sm) var(--radius-lg) var(--radius-lg);
+  background: var(--bubble-own);
+}
+
+.nui-chat-row .nui-chat-bubble[data-tone='warn'] {
+  border-color: var(--warn-border);
+  background: var(--warn-subtle);
+  color: var(--warn);
+}
+
+/* 画像だけの発言など、吹き出しの枠が要らないもの */
+.nui-chat-row .nui-chat-bubble[data-plain='true'] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.nui-chat-bubble :is(img, video) {
+  max-width: 100%;
+  height: auto;
 }

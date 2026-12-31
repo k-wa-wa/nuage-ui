@@ -1,6 +1,6 @@
 /*
  * Nuage のデザイントークン。
- * 値は nuage-workspace/docs/ui/nuage-design.md の「2.6 トークン定義リファレンス」と一致させる (ダークテーマ専用)。
+ * 値は nuage-workspace/docs/ui/nuage-design.md の「2.6 トークン定義リファレンス」と一致させる 。
  * 規約に無いものは、末尾の「拡張」に @nuage/ui が足したものとして分けて置く。
  */
 :root {
@@ -10,35 +10,35 @@
   --bg: #191816;
   --fg: #e8e4dc;
   --card: #211f1c;
-  --line: #2f2d29;
-  --muted: #98928a;
+  --line: #34312c;
+  --muted: #a39c92;
 
   /* セマンティック・状態カラー */
-  --accent: #60a5fa;
-  --warn: #e0a08a;
-  --success: #10b981;
-  --blocked: #f59e0b;
+  --accent: #e0a070;
+  --warn: #ee8a80;
+  --success: #7fbf8e;
+  --blocked: #dcbf62;
 
   /* 半透明（Alpha）パターントークン（弱 ~8%, 中 ~16%, 強 ~25%） */
-  --accent-subtle: rgba(96, 165, 250, 0.08);
-  --accent-emphasis: rgba(96, 165, 250, 0.16);
-  --accent-border: rgba(96, 165, 250, 0.25);
+  --accent-subtle: rgba(224, 160, 112, 0.08);
+  --accent-emphasis: rgba(224, 160, 112, 0.16);
+  --accent-border: rgba(224, 160, 112, 0.25);
 
-  --warn-subtle: rgba(224, 160, 138, 0.08);
-  --warn-emphasis: rgba(224, 160, 138, 0.16);
-  --warn-border: rgba(224, 160, 138, 0.25);
+  --warn-subtle: rgba(238, 138, 128, 0.08);
+  --warn-emphasis: rgba(238, 138, 128, 0.16);
+  --warn-border: rgba(238, 138, 128, 0.25);
 
-  --muted-subtle: rgba(152, 146, 138, 0.08);
-  --muted-emphasis: rgba(152, 146, 138, 0.16);
-  --muted-border: rgba(152, 146, 138, 0.25);
+  --muted-subtle: rgba(163, 156, 146, 0.08);
+  --muted-emphasis: rgba(163, 156, 146, 0.16);
+  --muted-border: rgba(163, 156, 146, 0.25);
 
-  --success-subtle: rgba(16, 185, 129, 0.08);
-  --success-emphasis: rgba(16, 185, 129, 0.16);
-  --success-border: rgba(16, 185, 129, 0.25);
+  --success-subtle: rgba(127, 191, 142, 0.08);
+  --success-emphasis: rgba(127, 191, 142, 0.16);
+  --success-border: rgba(127, 191, 142, 0.25);
 
-  --blocked-subtle: rgba(245, 158, 11, 0.08);
-  --blocked-emphasis: rgba(245, 158, 11, 0.16);
-  --blocked-border: rgba(245, 158, 11, 0.25);
+  --blocked-subtle: rgba(220, 191, 98, 0.08);
+  --blocked-emphasis: rgba(220, 191, 98, 0.16);
+  --blocked-border: rgba(220, 191, 98, 0.25);
 
   /* タイポグラフィ */
   --font-sans:
@@ -61,8 +61,10 @@
 
   /* ---- 拡張 (@nuage/ui が足したもの) ---- */
 
-  /* アクセント面の上に置く文字色（背景色と同値） */
-  --on-accent: var(--bg);
+  /* アクセント面の上に置く文字色 */
+  --on-accent: #1c1712;
+  /* 会話の自分の吹き出し。広い面なので、アクセントを薄めて使う */
+  --bubble-own: color-mix(in srgb, var(--accent) 26%, var(--card));
 
   /* 文字の大きさ (規約「2.3 サイズ階層」の 5 段階) */
   --text-xs: 11px;
@@ -109,6 +111,24 @@
   --duration-exit: 0.28s;
   --ease-exit: cubic-bezier(0.5, 0, 0.9, 0.6);
 
+  /* 押す部品・入力欄の寸法 */
+  --control-height: 36px;
+  --control-height-sm: 28px;
+  --control-weight: 500;
+  --input-height: 0px;
+  --input-bg: var(--bg);
+  --toggle-thumb: var(--fg);
+  --list-item-height: 44px;
+
+  /* 人ごとの色 (頭文字アイコン)。アクセントと紛れるオレンジは避ける。上に置く文字は --on-person にする */
+  --person-1: #8ec1e6;
+  --person-2: #a0cf93;
+  --person-3: #b9abea;
+  --person-4: #e79dbd;
+  --person-5: #7fcabf;
+  --person-6: #d3cc84;
+  --on-person: var(--on-accent);
+
   /* シェル寸法・セーフエリア */
   --toolbar-height: 48px;
   --tabbar-height: 56px;
@@ -116,4 +136,64 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/*
+ * 明るい画面。<html data-nuage-theme="auto"> を付けたときだけ、端末の明暗の設定に合わせる。
+ * 色相は既定と同じで、明るさだけを変える。別の配色は作らない。
+ */
+@media (prefers-color-scheme: light) {
+  :root[data-nuage-theme='auto'] {
+    color-scheme: light;
+
+    --bg: #f6f4f0;
+    --fg: #26231f;
+    --card: #ffffff;
+    --line: #e0dbd2;
+    --muted: #6b645a;
+    --accent: #9c4f1c;
+    --warn: #b3261e;
+    --success: #2c7446;
+    --blocked: #7a5b00;
+    --on-accent: #ffffff;
+    --bubble-own: color-mix(in srgb, var(--accent) 18%, var(--card));
+
+    --accent-subtle: color-mix(in srgb, var(--accent) 8%, transparent);
+    --accent-emphasis: color-mix(in srgb, var(--accent) 16%, transparent);
+    --accent-border: color-mix(in srgb, var(--accent) 25%, transparent);
+    --warn-subtle: color-mix(in srgb, var(--warn) 8%, transparent);
+    --warn-emphasis: color-mix(in srgb, var(--warn) 16%, transparent);
+    --warn-border: color-mix(in srgb, var(--warn) 25%, transparent);
+    --muted-subtle: color-mix(in srgb, var(--muted) 8%, transparent);
+    --muted-emphasis: color-mix(in srgb, var(--muted) 16%, transparent);
+    --muted-border: color-mix(in srgb, var(--muted) 25%, transparent);
+    --success-subtle: color-mix(in srgb, var(--success) 8%, transparent);
+    --success-emphasis: color-mix(in srgb, var(--success) 16%, transparent);
+    --success-border: color-mix(in srgb, var(--success) 25%, transparent);
+    --blocked-subtle: color-mix(in srgb, var(--blocked) 8%, transparent);
+    --blocked-emphasis: color-mix(in srgb, var(--blocked) 16%, transparent);
+    --blocked-border: color-mix(in srgb, var(--blocked) 25%, transparent);
+
+    --person-1: #2f6f9f;
+    --person-2: #3f7434;
+    --person-3: #6a58a8;
+    --person-4: #a13d6b;
+    --person-5: #1f6f68;
+    --person-6: #6b6a14;
+
+    --input-bg: var(--card);
+    --toggle-thumb: var(--card);
+
+    --bg-glass: color-mix(in srgb, var(--card) 88%, transparent);
+    --card-translucent: color-mix(in srgb, var(--card) 80%, transparent);
+    --hero-scrim-gradient: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--bg) 95%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 30%, transparent) 50%,
+      transparent 100%
+    );
+    --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.14);
+    --shadow-color: rgba(0, 0, 0, 0.18);
+    --shadow-color-strong: rgba(0, 0, 0, 0.24);
+  }
 }
