@@ -115,6 +115,7 @@
   --control-weight: 500;
   --input-height: 0px;
   --input-bg: var(--bg);
+  --toggle-thumb: var(--fg);
   --list-item-height: 44px;
 
   /* 人ごとの色 (頭文字アイコン)。上に置く文字は --on-person にする */
@@ -201,6 +202,7 @@
   --control-weight: 600;
   --input-height: 44px;
   --input-bg: var(--card);
+  --toggle-thumb: var(--card);
   --list-item-height: 60px;
 }
 

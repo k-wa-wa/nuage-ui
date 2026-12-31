@@ -63,7 +63,7 @@ export function TabBar({
             className="nui-tabbar-item nui-pressable"
             data-active={item.active ? "true" : "false"}
             aria-current={item.active ? "page" : undefined}
-            aria-label={item.dot ? `${item.label} ${labels.unread}` : undefined}
+            aria-label={item.dot && !item.badge ? `${item.label} ${labels.unread}` : undefined}
             data-tab={item.key}
             onClick={item.onSelect}
           >
