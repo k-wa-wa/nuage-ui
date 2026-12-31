@@ -109,6 +109,23 @@
   --duration-exit: 0.28s;
   --ease-exit: cubic-bezier(0.5, 0, 0.9, 0.6);
 
+  /* 押す部品・入力欄の寸法 */
+  --control-height: 36px;
+  --control-height-sm: 28px;
+  --control-weight: 500;
+  --input-height: 0px;
+  --input-bg: var(--bg);
+  --list-item-height: 44px;
+
+  /* 人ごとの色 (頭文字アイコン)。上に置く文字は --on-person にする */
+  --person-1: #8ec1e6;
+  --person-2: #eba58f;
+  --person-3: #b9abea;
+  --person-4: #dcb964;
+  --person-5: #e79dbd;
+  --person-6: #a0cf93;
+  --on-person: var(--bg);
+
   /* シェル寸法・セーフエリア */
   --toolbar-height: 48px;
   --tabbar-height: 56px;
@@ -116,4 +133,100 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/*
+ * 選べる配色。<html data-nuage-theme="green"> を付けたときだけ効き、付けなければ上の既定のままである。
+ * green は端末の明暗の設定に合わせる。友人や家族など、開発者でない人が使う画面のために、文字と押す部品も大きくする。
+ */
+:root[data-nuage-theme='green'] {
+  color-scheme: light dark;
+
+  --bg: #f3f6f4;
+  --fg: #17241f;
+  --card: #ffffff;
+  --line: #d8e0dc;
+  --muted: #5b6b64;
+  --accent: #17594a;
+  --warn: #b3341f;
+  --success: #1c7a4d;
+  --blocked: #8a5a00;
+  --on-accent: #ffffff;
+
+  --person-1: #2f6f9f;
+  --person-2: #a3492f;
+  --person-3: #6a58a8;
+  --person-4: #8a6410;
+  --person-5: #a13d6b;
+  --person-6: #3f7434;
+  --on-person: #ffffff;
+
+  --accent-subtle: color-mix(in srgb, var(--accent) 8%, transparent);
+  --accent-emphasis: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 25%, transparent);
+  --warn-subtle: color-mix(in srgb, var(--warn) 8%, transparent);
+  --warn-emphasis: color-mix(in srgb, var(--warn) 16%, transparent);
+  --warn-border: color-mix(in srgb, var(--warn) 25%, transparent);
+  --muted-subtle: color-mix(in srgb, var(--muted) 8%, transparent);
+  --muted-emphasis: color-mix(in srgb, var(--muted) 16%, transparent);
+  --muted-border: color-mix(in srgb, var(--muted) 25%, transparent);
+  --success-subtle: color-mix(in srgb, var(--success) 8%, transparent);
+  --success-emphasis: color-mix(in srgb, var(--success) 16%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 25%, transparent);
+  --blocked-subtle: color-mix(in srgb, var(--blocked) 8%, transparent);
+  --blocked-emphasis: color-mix(in srgb, var(--blocked) 16%, transparent);
+  --blocked-border: color-mix(in srgb, var(--blocked) 25%, transparent);
+
+  --bg-glass: color-mix(in srgb, var(--card) 88%, transparent);
+  --card-translucent: color-mix(in srgb, var(--card) 80%, transparent);
+  --hero-scrim-gradient: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--bg) 95%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 30%, transparent) 50%,
+    transparent 100%
+  );
+  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.14);
+  --shadow-color: rgba(0, 0, 0, 0.18);
+  --shadow-color-strong: rgba(0, 0, 0, 0.24);
+
+  --font-sans: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 24px;
+
+  --control-height: 44px;
+  --control-height-sm: 36px;
+  --control-weight: 600;
+  --input-height: 44px;
+  --input-bg: var(--card);
+  --list-item-height: 60px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-nuage-theme='green'] {
+    --bg: #101815;
+    --fg: #e4ece8;
+    --card: #18221e;
+    --line: #2b3833;
+    --muted: #9aaba3;
+    --accent: #7cc7b0;
+    --warn: #f09a86;
+    --success: #6fcf97;
+    --blocked: #f2c230;
+    --on-accent: #0d1f19;
+
+    --person-1: #8ec1e6;
+    --person-2: #eba58f;
+    --person-3: #b9abea;
+    --person-4: #dcb964;
+    --person-5: #e79dbd;
+    --person-6: #a0cf93;
+    --on-person: #0d1f19;
+
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --shadow-color: rgba(0, 0, 0, 0.5);
+    --shadow-color-strong: rgba(0, 0, 0, 0.6);
+  }
 }

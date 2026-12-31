@@ -127,4 +127,15 @@ button {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+
+  /* 輪を止めると固まって見えるので、回す代わりにゆっくり明滅させる */
+  .nui-spinner {
+    animation: nui-breathe 2s ease-in-out infinite !important;
+  }
+}
+
+@keyframes nui-breathe {
+  50% {
+    opacity: 0.4;
+  }
 }

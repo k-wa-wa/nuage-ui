@@ -19,6 +19,8 @@ export interface NuageUILabels {
   resizeAside: string;
   /** 件数バッジの読み上げラベル生成関数 */
   badgeCount: (count: number) => string;
+  /** タブの新着の点の読み上げラベル */
+  unread?: string;
   /** ページ送りの「前へ」ボタンラベル */
   prevPage?: string;
   /** ページ送りの「次へ」ボタンラベル */
@@ -36,6 +38,7 @@ export const DEFAULT_NUAGE_UI_LABELS: NuageUILabels = {
   tabs: "タブ",
   resizeAside: "ペインの幅を調整",
   badgeCount: (count) => `${count} 件`,
+  unread: "新着あり",
   prevPage: "前へ",
   nextPage: "次へ",
   page: "ページ",

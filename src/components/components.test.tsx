@@ -7,11 +7,15 @@ import "../styles/index.css";
 import {
   Alert,
   AppShell,
+  Avatar,
   type AutoHideScrollState,
   BackButton,
   Badge,
   Button,
   Card,
+  Chat,
+  ChatDay,
+  ChatRow,
   Chip,
   Container,
   DEFAULT_NUAGE_UI_LABELS,
@@ -1389,5 +1393,58 @@ describe("@nuage/ui 部品", () => {
 
     unmount();
     expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("会話", () => {
+  test("自分は右、他の人は名前とアイコン付きで左に出る", () => {
+    const { container } = render(
+      <Chat>
+        <ChatDay>4/11(日)</ChatDay>
+        <ChatRow side="start" name="花子" avatar={<Avatar name="花子" />} time="13:05">
+          集合は 8 時
+        </ChatRow>
+        <ChatRow side="end">了解</ChatRow>
+      </Chat>,
+    );
+    const rows = [...container.querySelectorAll<HTMLElement>(".nui-chat-row")];
+    expect(rows.map((r) => r.dataset.side)).toEqual(["start", "end"]);
+    expect(screen.getByText("花子").className).toBe("nui-chat-name");
+    expect(rows[0].querySelector(".nui-avatar")?.textContent).toBe("花");
+    expect(screen.getByText("13:05")).toBeTruthy();
+    expect(rows[1].querySelector(".nui-avatar, .nui-chat-name, .nui-chat-time")).toBeNull();
+  });
+
+  test("頭文字は見た目の 1 文字を取り、色は名前ごとに決まる", () => {
+    const others = ["花子", "太郎", "👨‍👩‍👧一家"];
+    const { container } = render(
+      <>
+        {others.map((n) => <Avatar key={n} name={n} others={others} />)}
+        <Avatar name="ken" />
+        <Avatar name="ken" />
+        <Avatar name="AI" bot />
+      </>,
+    );
+    const icons = [...container.querySelectorAll<HTMLElement>(".nui-avatar")];
+    expect(icons.map((i) => i.textContent)).toEqual(["花", "太", "👨‍👩‍👧", "K", "K", ""]);
+    expect(icons.slice(0, 3).map((i) => i.dataset.tone)).toEqual(["1", "2", "3"]);
+    expect(icons[3].dataset.tone).toBe(icons[4].dataset.tone);
+    expect(icons[5].querySelector("svg")).toBeTruthy();
+  });
+
+  test("タブの点は新着があると読み上げ、件数があれば件数を優先する", () => {
+    const item = { icon: null, active: false, onSelect: () => {} };
+    const { container } = render(
+      <TabBar
+        variant="docked"
+        items={[
+          { ...item, key: "a", label: "しおり", dot: true },
+          { ...item, key: "b", label: "通知", dot: true, badge: 3 },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "しおり 新着あり" })).toBeTruthy();
+    expect(container.querySelectorAll(".nui-tabbar-dot")).toHaveLength(1);
+    expect(container.querySelector("nav")?.dataset.variant).toBe("docked");
   });
 });

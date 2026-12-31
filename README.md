@@ -2,7 +2,7 @@
 
 Nuage UI 設計標準（[nuage-workspace/docs/ui/nuage-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui/nuage-design.md)）および [pwa-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui/pwa-design.md) に準拠した、PC・タブレットのブラウザと iPhone の PWA 向けの React UI コンポーネントライブラリである。
 
-- ダークテーマ専用（ライトモード非対応）
+- 既定はダークテーマ。開発者以外も使うアプリは、明暗両対応の配色 `green` を選べる
 - ルーター非依存のコア（`@nuage/ui`）、`react-router-dom` 専用アドオン（`@nuage/ui/router`）、型付き i18n（`@nuage/ui/intl`）をエントリ分離
 - Next.js App Router 対応（出力 JS 先頭に `"use client"` ディレクティブを保持）
 - `react-router-dom` と `react-intl` は optional `peerDependency` のため、使わないアプリでは導入不要
@@ -35,6 +35,16 @@ import '@nuage/ui/styles.css'
 - `@nuage/ui/tokens.css`: `:root` デザイントークン単体
 - `@nuage/ui/base.css`: ガードレール用ベーススタイル
 - `@nuage/ui/components.css`: コンポーネント CSS 単体
+
+### 配色を選ぶ
+
+`<html data-nuage-theme="green">` を付けると、緑を基調とした配色になる。端末の明暗の設定に合わせ、書体は端末のもの（ヒラギノ・Noto Sans）を使い、文字と押す部品を大きくする。付けなければ既定のダークテーマのままである。
+
+```html
+<html lang="ja" data-nuage-theme="green">
+```
+
+Vite で組むときは `build.cssMinify` を `false` にする。既定の圧縮は接頭辞の無い `backdrop-filter` を消すことがある。
 
 ## 使い方
 
@@ -140,6 +150,21 @@ function Settings() {
   )
 }
 ```
+
+### 会話の画面
+
+`Chat` の中に `ChatRow` を並べる。自分は `side="end"`（右）、他の人は `side="start"`（左）に `Avatar` と名前を付けて置く。`Avatar` は名前の頭文字と、名前から決まる色を出す。`others` に参加者の一覧を渡すと、6 人までは色が重ならない。`bot` を付けるとロボットの絵になる。
+
+```tsx
+<Chat>
+  <ChatDay>4/11(日)</ChatDay>
+  <ChatRow side="start" name="花子" avatar={<Avatar name="花子" others={members} />} time="13:05">集合は 8 時</ChatRow>
+  <ChatRow side="end" time="13:06">了解</ChatRow>
+  <ChatRow side="start" name="AI" avatar={<Avatar name="AI" bot />} tone="warn">返答できませんでした</ChatRow>
+</Chat>
+```
+
+入力欄を `Page` の `footer` に置く画面では、`TabBar` を `variant="docked"` にすると重ならない。タブの `dot` は、数を示さず新着だけを知らせる。
 
 ### 共通 UI ラベルの上書き（i18n）
 
@@ -276,7 +301,7 @@ t(EMPTY_MESSAGE_IDS[filter])
 
 | エントリ | 主な公開 API |
 | --- | --- |
-| `@nuage/ui` | `NuageProvider`, `AppShell`, `NuageUIProvider`, `DEFAULT_NUAGE_UI_LABELS`, `useNuageUILabels`, `NuageUILabels`, `useMediaQuery`, `useIsWide`, `usePrefersReducedMotion`, `useIsStandalone`, `WIDE_QUERY`, `Page`, `Toolbar`, `SplitView`, `TabBar`, `BackButton`, `ScrollChromeProvider`, `useScrollChrome`, `evaluateAutoHideScroll`, `Button`, `IconButton`, `Badge`, `Chip`, `Card`, `ListSection`, `ListItem`, `ListRadioGroup`, `ListRadioItem`, `TextField`, `TextArea`, `SearchField`, `SelectField`, `FileField`, `Segmented`, `Toggle`, `Spinner`, `LoadingState`, `EmptyState`, `Skeleton`, `Modal`, `Presence`, `useIsExiting`, `ToastProvider`, `useToast`, `useOptionalToast`, `Alert`, `ProgressBar`, `Pagination`, `Table`, `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`, `Container`, `Grid`, `Stack` |
+| `@nuage/ui` | `NuageProvider`, `AppShell`, `NuageUIProvider`, `DEFAULT_NUAGE_UI_LABELS`, `useNuageUILabels`, `NuageUILabels`, `useMediaQuery`, `useIsWide`, `usePrefersReducedMotion`, `useIsStandalone`, `WIDE_QUERY`, `Page`, `Avatar`, `Chat`, `ChatRow`, `ChatDay`, `Toolbar`, `SplitView`, `TabBar`, `BackButton`, `ScrollChromeProvider`, `useScrollChrome`, `evaluateAutoHideScroll`, `Button`, `IconButton`, `Badge`, `Chip`, `Card`, `ListSection`, `ListItem`, `ListRadioGroup`, `ListRadioItem`, `TextField`, `TextArea`, `SearchField`, `SelectField`, `FileField`, `Segmented`, `Toggle`, `Spinner`, `LoadingState`, `EmptyState`, `Skeleton`, `Modal`, `Presence`, `useIsExiting`, `ToastProvider`, `useToast`, `useOptionalToast`, `Alert`, `ProgressBar`, `Pagination`, `Table`, `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`, `Container`, `Grid`, `Stack` |
 | `@nuage/ui/intl` | `createT`, `useT`, `DEFAULT_KEY_NAMING_RULES`, `IntlFormatter`, `MessageArgsMap`, `MessageIdOf`, `TranslateArgs`, `TranslateFn`, `KeyNamingRules`, `NuageI18nConfig` |
 | `@nuage/ui/router` | `NuageRouterProvider`, `StackView`, `TabbedStacks`, `useStack`, `useIsTopPage`, `usePageLocation`, `nextStack`, `NuageNav` |
 | CLI（`bin`） | `nuage-i18n-types`, `nuage-i18n-verify` |
