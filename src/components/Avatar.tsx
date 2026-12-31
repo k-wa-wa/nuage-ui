@@ -32,7 +32,7 @@ export function Avatar({
       data-bot={bot}
       data-tone={bot ? undefined : toneOf(name, others)}
     >
-      {bot ? <Bot size={20} /> : initial}
+      {bot ? <Bot size={16} /> : initial}
     </span>
   );
 }

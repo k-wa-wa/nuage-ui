@@ -2,7 +2,7 @@
 
 Nuage UI 設計標準（[nuage-workspace/docs/ui/nuage-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui/nuage-design.md)）および [pwa-design.md](https://github.com/k-wa-wa/nuage-workspace/blob/master/docs/ui/pwa-design.md) に準拠した、PC・タブレットのブラウザと iPhone の PWA 向けの React UI コンポーネントライブラリである。
 
-- 既定はダークテーマ。開発者以外も使うアプリは、明暗両対応の配色 `green` を選べる
+- 配色は全アプリ共通（だいだい）。既定はダークテーマで、端末の明暗に合わせる指定もできる
 - ルーター非依存のコア（`@nuage/ui`）、`react-router-dom` 専用アドオン（`@nuage/ui/router`）、型付き i18n（`@nuage/ui/intl`）をエントリ分離
 - Next.js App Router 対応（出力 JS 先頭に `"use client"` ディレクティブを保持）
 - `react-router-dom` と `react-intl` は optional `peerDependency` のため、使わないアプリでは導入不要
@@ -36,12 +36,12 @@ import '@nuage/ui/styles.css'
 - `@nuage/ui/base.css`: ガードレール用ベーススタイル
 - `@nuage/ui/components.css`: コンポーネント CSS 単体
 
-### 配色を選ぶ
+### 明るい画面
 
-`<html data-nuage-theme="green">` を付けると、緑を基調とした配色になる。端末の明暗の設定に合わせ、書体は端末のもの（ヒラギノ・Noto Sans）を使い、文字と押す部品を大きくする。付けなければ既定のダークテーマのままである。
+`<html data-nuage-theme="auto">` を付けると、端末の設定が明るいときに明るい画面になる。色相は既定と同じである。付けなければ、いつもダークテーマで出る。
 
 ```html
-<html lang="ja" data-nuage-theme="green">
+<html lang="ja" data-nuage-theme="auto">
 ```
 
 Vite で組むときは `build.cssMinify` を `false` にする。既定の圧縮は接頭辞の無い `backdrop-filter` を消すことがある。

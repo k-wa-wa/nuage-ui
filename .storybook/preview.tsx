@@ -13,14 +13,14 @@ const preview: Preview = {
 	},
 	globalTypes: {
 		theme: {
-			description: '配色',
-			toolbar: { title: '配色', icon: 'paintbrush', items: ['dark', 'green'], dynamicTitle: true }
+			description: '明暗',
+			toolbar: { title: '明暗', icon: 'paintbrush', items: ['dark', 'auto'], dynamicTitle: true }
 		}
 	},
 	initialGlobals: { theme: 'dark' },
 	decorators: [
 		(Story, { globals }) => {
-			if (globals.theme === 'green') document.documentElement.dataset.nuageTheme = 'green'
+			if (globals.theme === 'auto') document.documentElement.dataset.nuageTheme = 'auto'
 			else delete document.documentElement.dataset.nuageTheme
 			return (
 			<div style={{ position: 'relative', minHeight: '100vh', padding: 16, background: 'var(--bg)', color: 'var(--fg)' }}>
